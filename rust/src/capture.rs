@@ -5,6 +5,7 @@ mod freeze;
 mod native;
 mod palette;
 mod pin;
+mod qr;
 mod recognition;
 mod select;
 pub use clipboard::{copy_file_drop, copy_image, copy_text};
@@ -76,6 +77,7 @@ impl Host {
 #[derive(Default)]
 pub struct Capture {
     palette: palette::Palette,
+    qr: qr::Window,
     recent: Option<Receiver<String>>,
     selecting: Arc<AtomicBool>,
     frozen: Arc<AtomicBool>,
@@ -89,7 +91,7 @@ impl Drop for Busy {
 
 impl Capture {
     pub fn has_panel(&self) -> bool {
-        self.palette.open
+        self.palette.open || self.qr.visible()
     }
     pub fn run(
         &mut self,
@@ -104,6 +106,8 @@ impl Capture {
             tx: tx.clone(),
         };
         match id {
+            "qr" => return self.qr.create(ctx),
+            "qr-scan" | "qr-image" => return self.qr.scan(host, &self.selecting, id == "qr-image"),
             "palette" => {
                 self.palette.open = true;
                 ctx.send_viewport_cmd_to(
@@ -202,6 +206,7 @@ impl Capture {
     }
     pub fn ui(&mut self, ctx: &egui::Context, settings: &mut Settings, tx: &Sender<Event>) {
         self.check_colors(settings);
+        self.qr.ui(ctx, settings.en, tx, &self.selecting);
         if self.palette.open {
             let host = Host {
                 en: settings.en,

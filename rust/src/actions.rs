@@ -7,6 +7,23 @@ mod transfer;
 pub use native::{arrange, volume};
 pub use smart::transform;
 
+pub(crate) fn web_link(text: &str) -> Option<url::Url> {
+    // Do not offer to open payloads with direction overrides or invisible separators.
+    if !quick::allowed("url", text)
+        || text.contains(['\u{200b}', '\u{200c}', '\u{200d}', '\u{feff}'])
+        || text
+            .chars()
+            .any(|c| matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
+    {
+        return None;
+    }
+    url::Url::parse(text).ok()
+}
+
+pub(crate) fn open_link(url: &url::Url) -> bool {
+    native::launch("url", url.as_str())
+}
+
 use crate::{icon, t, Event, Settings};
 use egui::{self, Button, RichText, Ui, ViewportCommand, ViewportId};
 use std::sync::mpsc::Sender;

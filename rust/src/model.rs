@@ -28,6 +28,22 @@ pub const TOOLS: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Copy a pixel color",
     ),
     (
+        "qr",
+        "qr-code",
+        "Создать QR",
+        "Create QR",
+        "Показать ссылку или текст на телефоне",
+        "Share a link or text with your phone",
+    ),
+    (
+        "qr-scan",
+        "scan-qr",
+        "Считать QR",
+        "Scan QR",
+        "Считать QR-код с экрана",
+        "Read a QR code on screen",
+    ),
+    (
         "shot",
         "camera",
         "Снимок",
@@ -287,6 +303,7 @@ impl Settings {
     pub fn ids(&self) -> Vec<String> {
         DEFAULTS
             .iter()
+            .chain(["qr", "qr-scan"].iter())
             .chain(MORE[3..].iter())
             .chain(["more"].iter())
             .map(|x| x.to_string())
@@ -342,6 +359,18 @@ impl Settings {
         [(rgb >> 16) as _, (rgb >> 8) as _, rgb as _, 255]
     }
 }
+#[test]
+fn qr_actions_survive_profile_validation() {
+    let mut settings = Settings::default();
+    assert_eq!(settings.slots("", false), items(&DEFAULTS));
+    settings.profiles[0].items = items(&["qr", "qr-scan", "text"]);
+    settings.clean();
+    assert_eq!(settings.slots("", false), items(&["qr", "qr-scan", "text"]));
+    for id in ["qr", "qr-scan"] {
+        assert!(crate::wheel::names().contains(&settings.tool(id).1));
+    }
+}
+
 #[test]
 fn context_switch() {
     let mut s = Settings::default();

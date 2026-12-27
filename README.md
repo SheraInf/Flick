@@ -9,14 +9,14 @@
 **English** · [Русский](README.ru.md)
 
 A radial menu and a collection of quick tools for Windows 11.<br>
-Screen capture, OCR, translation, colors, clipboard tools, and automation in one gesture.
+Capture a region, copy text, scan a QR code or translate what’s on screen.
 
 [![Windows 11 x64](https://img.shields.io/badge/Windows-11%20x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/SheraInf/Flick/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-native-B9A0FF?style=flat-square&logo=rust&logoColor=white)](rust/Cargo.toml)
 [![Release](https://img.shields.io/github/v/release/SheraInf/Flick?style=flat-square&color=B9A0FF)](https://github.com/SheraInf/Flick/releases/latest)
 [![Build](https://github.com/SheraInf/Flick/actions/workflows/windows.yml/badge.svg)](https://github.com/SheraInf/Flick/actions/workflows/windows.yml)
 
-**[Download Flick](https://github.com/SheraInf/Flick/releases/latest) · [Documentation](RUST.md) · [Roadmap](ROADMAP.md)**
+**[Download Flick](https://github.com/SheraInf/Flick/releases/latest) · [QR codes](#qr-codes) · [Documentation](RUST.md) · [Roadmap](ROADMAP.md)**
 
 </div>
 
@@ -46,6 +46,7 @@ The screenshots use a custom shortcut. The default is <kbd>Alt</kbd> + <kbd>Spac
 | Tool | What it does |
 | :--- | :--- |
 | **Text / OCR** | Recognizes text in a selected screen area using Windows OCR. |
+| **QR codes** | Reads QR codes from the screen or a clipboard image and turns text or a link into a code for your phone. |
 | **Screenshot and Snip** | Copies a screen region or pins it above other windows. |
 | **Color Picker and Palette** | Samples pixel colors and stores recent colors and palette collections. |
 | **Freeze** | Freezes the screen so you can annotate, copy, and save the result. |
@@ -54,6 +55,16 @@ The screenshots use a custom shortcut. The default is <kbd>Alt</kbd> + <kbd>Spac
 | **Translation** | Translates typed or recognized text, including offline English ↔ Russian translation. |
 | **Quick Actions** | Opens apps, folders, and websites; controls windows and media playback. |
 | **Flows** | Combines tools into customizable sequences of actions. |
+
+### QR codes
+
+Open **Tools → QR codes**. Scanning and creating codes both work offline.
+
+- **Scan screen** — drag around the whole code, leaving a small margin. If Flick finds several codes, use **Back** and **Next** to review them.
+- **Clipboard** — read a QR code from an image you’ve already copied.
+- **Create QR** — paste a link or text, then point your phone’s camera at the preview. You can also copy the code as an image or save it as a PNG.
+
+Flick shows the decoded text first. Web links open only when you click **Open in browser**. For quick access, assign **Scan QR** and **Create QR** to separate sectors in **Radial menu**.
 
 ### Make the menu your own
 

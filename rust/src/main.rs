@@ -169,7 +169,9 @@ impl Flick {
                         }
                         "type-translate" => self.translator.show(String::new(), [0; 4]),
                         "text" | "translate" | "color" | "pin" | "freeze" | "palette" | "shot"
-                        | "unlock" | "flow" => self.capture.run(&id, ctx, &mut self.s, &self.tx),
+                        | "unlock" | "flow" | "qr" | "qr-scan" | "qr-image" => {
+                            self.capture.run(&id, ctx, &mut self.s, &self.tx)
+                        }
                         _ if id.starts_with("flow-") => {
                             self.flows.run(&id, ctx, &mut self.s, &self.tx)
                         }

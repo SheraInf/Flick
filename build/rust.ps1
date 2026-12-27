@@ -70,7 +70,7 @@ try {
     if($LASTEXITCODE){throw 'WiX failed'}
     tar.exe -a -cf dist/Flick-Rust-Portable-x64.zip -C dist/Rust Flick.exe NOTICES.txt
     if ($LASTEXITCODE){throw 'Portable archive failed'}
-    tar.exe -a -cf dist/Flick-Rust-Source.zip .github/workflows/windows.yml .gitignore rust/.gitignore rust/src rust/build.rs rust/Flick.rc rust/Cargo.toml rust/Cargo.lock build/Flick-Rust.wxs build/rust.ps1 build/check-tray.ps1 build/version.ps1 src/Assets src/app.manifest src/Extras/translate_local.py README.md ROADMAP.md RUST.md
+    tar.exe -a -cf dist/Flick-Rust-Source.zip .github/workflows/windows.yml .gitignore rust/.gitignore rust/src rust/build.rs rust/Flick.rc rust/Cargo.toml rust/Cargo.lock build/Flick-Rust.wxs build/rust.ps1 build/check-tray.ps1 build/version.ps1 src/Assets src/app.manifest src/Extras/translate_local.py README.md README.ru.md docs/flick-ru.png docs/flick-en.png docs/radial-menu-ru.gif docs/radial-menu-en.gif ROADMAP.md RUST.md
     if ($LASTEXITCODE){throw 'Source archive failed'}
     Get-FileHash dist/Flick-Rust-*.zip,dist/Flick-Rust-*.msi,dist/Rust/Flick.exe,dist/Rust/NOTICES.txt | ForEach-Object {"$($_.Hash)  $([IO.Path]::GetFileName($_.Path))"} | Set-Content -Encoding ascii dist/SHA256-Rust.txt
 } finally { Pop-Location }

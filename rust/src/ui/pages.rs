@@ -277,10 +277,18 @@ impl Flick {
     pub(super) fn tools(&mut self, ui: &mut Ui) {
         let en = self.s.en;
         for id in self.s.ids() {
-            if matches!(id.as_str(), "settings" | "home") {
+            if matches!(id.as_str(), "settings" | "home" | "qr-scan") {
                 continue;
             }
             let (title, glyph, hint, color) = self.s.tool(&id);
+            let (title, hint) = if id == "qr" {
+                (
+                    t(en, "QR-коды", "QR codes"),
+                    t(en, "Считать код или создать свой", "Scan or create a code"),
+                )
+            } else {
+                (title, hint)
+            };
             ui.horizontal(|ui| {
                 let c = tone(&self.s, color.unwrap_or(self.s.accent));
                 icon(ui, glyph, 22., c);
@@ -290,7 +298,28 @@ impl Flick {
                     note(ui, hint);
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button(t(en, "Открыть", "Open")).clicked() {
+                    if id == "qr" {
+                        if ui
+                            .button(t(en, "Считать с экрана", "Scan screen"))
+                            .clicked()
+                        {
+                            self.run_tool("qr-scan");
+                        }
+                        if ui
+                            .button(t(en, "Из буфера", "Clipboard"))
+                            .on_hover_text(t(
+                                en,
+                                "Считать QR с картинки в буфере обмена",
+                                "Scan a clipboard image",
+                            ))
+                            .clicked()
+                        {
+                            self.run_tool("qr-image");
+                        }
+                        if ui.button(t(en, "Создать QR", "Create QR")).clicked() {
+                            self.run_tool("qr");
+                        }
+                    } else if ui.button(t(en, "Открыть", "Open")).clicked() {
                         self.run_tool(&id)
                     }
                     if id == "translate" && ui.button(t(en, "Ввести текст", "Type text")).clicked()

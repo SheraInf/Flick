@@ -1,0 +1,16 @@
+.tools/
+bin/
+obj/
+dist/
+graphify-out/
+*.user
+*.db*
+artifacts/
+Offline/
+*.pfx
+.env
+*.key
+*.pem
+*.log
+*.exe
+*.msi

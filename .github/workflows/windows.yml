@@ -1,0 +1,78 @@
+name: Flick for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'rust/**'
+      - 'src/**'
+      - 'build/**'
+      - '.github/workflows/windows.yml'
+permissions:
+  contents: read
+concurrency:
+  group: flick-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set release version
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        run: ./build/version.ps1 -Patch $env:GITHUB_RUN_NUMBER
+      - name: Prepare Rust and LLVM MinGW
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          if ($LASTEXITCODE) { throw 'rustup' }
+          rustup override set stable-x86_64-pc-windows-gnu
+          if ($LASTEXITCODE) { throw 'rustup override' }
+          New-Item .tools/mingw -ItemType Directory -Force
+          curl.exe -fsSL --retry 3 -o .tools/llvm.zip https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
+          if ($LASTEXITCODE -or (Get-FileHash .tools/llvm.zip).Hash -ne '3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797') { throw 'LLVM digest mismatch' }
+          tar.exe -xf .tools/llvm.zip -C .tools/mingw --strip-components 1
+          if ($LASTEXITCODE) { throw 'LLVM extraction' }
+          dotnet tool install wix --version 4.0.6 --tool-path .tools/wix
+      - name: Run tests and package
+        run: ./build/rust.ps1 -Test -Package
+      - name: Stage only public files
+        run: |
+          New-Item release -ItemType Directory
+          Copy-Item dist/Rust/Flick.exe,dist/Rust/NOTICES.txt,dist/Flick-Rust-Setup-x64.msi,dist/Flick-Rust-Portable-x64.zip,dist/Flick-Rust-Source.zip,dist/SHA256-Rust.txt release/
+          if ((Get-ChildItem release -File).Count -ne 6) {throw 'Missing package'}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-x64
+          path: release/
+          if-no-files-found: error
+          retention-days: 5
+  release:
+    needs: build
+    if: github.repository == 'SheraInf/Flick' && github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-x64
+          path: release
+      - name: Publish complete stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA" ] || exit 0
+          tag="v0.3.$GITHUB_RUN_NUMBER"
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Flick $tag" --notes "Windows 11 x64 · [Пакет перевода EN ↔ RU](https://github.com/SheraInf/Flick/releases/download/v0.3.0/Flick-Offline-EN-RU.zip) · [Изменения](https://github.com/SheraInf/Flick/commit/$GITHUB_SHA)" release/*
+          gh release edit "$tag" --draft=false --latest

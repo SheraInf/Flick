@@ -1,0 +1,28 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+ <Package Name="Flick Rust" Manufacturer="Flick" Version="0.3.0" Language="1049" Codepage="1251"
+          UpgradeCode="B7AF8727-7987-4897-AF77-3AFC4828808F" Scope="perUser" InstallerVersion="500">
+  <MajorUpgrade DowngradeErrorMessage="Установлена более новая версия Flick." />
+  <MediaTemplate EmbedCab="yes" CompressionLevel="low" />
+  <Icon Id="Flick.ico" SourceFile="src\Assets\Flick.ico"/>
+  <Property Id="ARPPRODUCTICON" Value="Flick.ico"/>
+  <StandardDirectory Id="LocalAppDataFolder">
+   <Directory Id="LocalPrograms" Name="Programs">
+    <Directory Id="INSTALLFOLDER" Name="Flick Rust">
+     <Component Id="Files" Guid="449A7582-3176-4C90-9C50-E0702B7A3B11">
+      <File Id="FlickExe" Source="dist\Rust\Flick.exe" />
+      <File Id="Notices" Source="dist\Rust\NOTICES.txt" />
+      <RegistryValue Root="HKCU" Key="Software\Flick\Rust" Name="InstallPath" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes"/>
+      <RemoveFolder Id="RemoveInstall" On="uninstall"/>
+     </Component>
+    </Directory>
+   </Directory>
+  </StandardDirectory>
+  <StandardDirectory Id="ProgramMenuFolder">
+   <Component Id="StartMenu" Guid="D367BC38-2072-4693-A7AF-824166E9E17D">
+    <Shortcut Id="StartLink" Name="Flick Rust" Target="[#FlickExe]" WorkingDirectory="INSTALLFOLDER" Icon="Flick.ico"/>
+    <RegistryValue Root="HKCU" Key="Software\Flick\Rust" Name="Shortcut" Type="integer" Value="1" KeyPath="yes"/>
+   </Component>
+  </StandardDirectory>
+  <Feature Id="FlickFeature" Title="Flick" Level="1"><ComponentRef Id="Files"/><ComponentRef Id="StartMenu"/></Feature>
+ </Package>
+</Wix>

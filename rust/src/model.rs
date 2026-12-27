@@ -60,14 +60,6 @@ pub const TOOLS: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Recent colors and saved palettes",
     ),
     (
-        "unlock",
-        "mouse-pointer-2",
-        "Клики",
-        "Clicks",
-        "Вернуть управление фрагментами",
-        "Restore input for pins",
-    ),
-    (
         "settings",
         "settings",
         "Настройки",
@@ -143,7 +135,7 @@ pub const DEFAULTS: [&str; 8] = [
     "quick",
 ];
 pub const MORE: [&str; 8] = [
-    "text", "pin", "color", "shot", "palette", "unlock", "settings", "home",
+    "text", "pin", "color", "shot", "palette", "qr-scan", "settings", "home",
 ];
 pub const DIRECTIONS: [&str; 8] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 pub fn items(ids: &[&str]) -> Vec<String> {
@@ -281,6 +273,15 @@ impl Settings {
         self.flows.retain(|f| f.id.starts_with("flow-"));
         let ids = self.ids();
         for p in &mut self.profiles {
+            // Retire only the old pin control, preserving all other sector positions.
+            if let Some(replacement) = DEFAULTS
+                .iter()
+                .find(|id| !p.items.iter().any(|item| item == **id))
+            {
+                for slot in p.items.iter_mut().filter(|slot| *slot == "unlock") {
+                    *slot = (*replacement).into();
+                }
+            }
             if !(3..=8).contains(&p.items.len()) || !p.items.iter().all(|x| ids.contains(x)) {
                 p.items = items(&DEFAULTS)
             }
@@ -304,7 +305,7 @@ impl Settings {
         DEFAULTS
             .iter()
             .chain(["qr", "qr-scan"].iter())
-            .chain(MORE[3..].iter())
+            .chain(["shot", "palette", "settings", "home"].iter())
             .chain(["more"].iter())
             .map(|x| x.to_string())
             .chain(self.flows.iter().map(|f| f.id.clone()))
@@ -378,4 +379,16 @@ fn context_switch() {
     assert_eq!(s.slots("paint.exe", false)[0], "color");
     assert_eq!(s.slots("", false), items(&DEFAULTS));
     assert_eq!(s.slots("A.exe", true), items(&MORE));
+}
+
+#[test]
+fn old_pin_control_keeps_other_slots() {
+    let mut s = Settings::default();
+    s.profiles[0].items = items(&["pin", "unlock", "qr", "text"]);
+    s.directions.insert("N".into(), "unlock".into());
+    s.clean();
+    assert_eq!(s.slots("", false), items(&["pin", "color", "qr", "text"]));
+    assert!(s.directions.is_empty());
+    assert!(!s.ids().iter().any(|id| id == "unlock"));
+    assert_eq!(s.ids().len(), TOOLS.len());
 }

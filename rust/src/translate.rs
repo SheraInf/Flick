@@ -40,6 +40,9 @@ fn offline(
     ru: bool,
     cancel: &AtomicBool,
 ) -> Result<String, ()> {
+    if let Some(word) = crate::words::lookup(&text, ru) {
+        return Ok(word);
+    }
     static SLOT: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _slot = SLOT.lock().map_err(|_| ())?;
     if cancel.load(Ordering::Relaxed) || !installed(dir, ru) || text.chars().count() > 16000 {
@@ -166,10 +169,60 @@ impl Drop for Job {
         self.cancel.store(true, Ordering::Relaxed)
     }
 }
+fn into_russian(text: &str) -> bool {
+    text.chars().filter(char::is_ascii_alphabetic).count()
+        >= text
+            .chars()
+            .filter(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё'))
+            .count()
+}
+
+// egui measures selections in Unicode characters. Keep the last selection
+// while focus moves from the editor to its copy/translate button.
+#[derive(Default)]
+struct Selection(Option<std::ops::Range<usize>>);
+impl Selection {
+    fn update(&mut self, editor: &egui::text_edit::TextEditOutput) {
+        if let Some(range) = editor.cursor_range {
+            self.0 = (!range.is_empty()).then(|| range.as_sorted_char_range());
+        }
+    }
+    fn part<'a>(&self, text: &'a str) -> &'a str {
+        let Some(r) = &self.0 else { return text };
+        if r.is_empty() || r.end > text.chars().count() {
+            return "";
+        }
+        let mut chars = text.char_indices();
+        let Some((start, _)) = chars.nth(r.start) else {
+            return "";
+        };
+        let end = chars
+            .nth(r.len().saturating_sub(1))
+            .map_or(text.len(), |(i, _)| i);
+        &text[start..end]
+    }
+    fn copy_button(&self, ui: &mut egui::Ui, en: bool, text: &str) -> Option<bool> {
+        let label = if self.0.is_some() {
+            t(en, "Копировать выделение", "Copy selection")
+        } else {
+            t(en, "Копировать всё", "Copy all")
+        };
+        let part = self.part(text);
+        ui.add_enabled(!part.is_empty(), egui::Button::new(label))
+            .clicked()
+            .then(|| crate::capture::copy_text(part).is_ok())
+    }
+}
+
 #[derive(Default)]
 pub struct Translator {
     open: bool,
     ru: bool,
+    manual: bool,
+    grab: bool,
+    source: Selection,
+    result: Selection,
+    copied: Option<bool>,
     input: String,
     out: String,
     service: bool,
@@ -182,26 +235,49 @@ impl Translator {
     pub fn has_panel(&self) -> bool {
         self.open
     }
-    pub fn show(&mut self, text: String, rect: [i32; 4]) {
-        let ru = text.chars().filter(char::is_ascii_alphabetic).count()
-            >= text
-                .chars()
-                .filter(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё'))
-                .count();
-        let position = if rect == [0; 4] {
-            None
-        } else {
-            Some(crate::screen_position(rect, 458., 520.))
-        };
+    pub fn show(
+        &mut self,
+        text: String,
+        rect: [i32; 4],
+        grab: bool,
+        ctx: &egui::Context,
+        s: &Settings,
+    ) {
+        let ru = into_russian(&text);
+        let position = (rect != [0; 4])
+            .then(|| crate::screen_position(rect, 458., if grab { 290. } else { 530. }));
+        let copied = grab.then(|| crate::capture::copy_text(&text).is_ok());
         *self = Self {
             open: true,
-            input: text,
+            input: text.replace("\r\n", "\n"),
             ru,
+            grab,
+            copied,
             position,
             ..Default::default()
+        };
+        if !grab && !self.input.trim().is_empty() && self.can_translate() {
+            self.start(ctx, s);
         }
+        ctx.request_repaint_of(ViewportId::ROOT);
+    }
+    fn can_translate(&self) -> bool {
+        let text = self.source.part(&self.input);
+        text.chars().count() <= 16000
+            && !text.trim().is_empty()
+            && (self.service
+                || installed(&pack(), self.ru)
+                || crate::words::lookup(text, self.ru).is_some())
+    }
+    fn reset(&mut self) {
+        self.job = None;
+        self.error = false;
+        self.copied = None;
+        self.result = Selection::default();
+        self.out.clear();
     }
     fn start(&mut self, ctx: &egui::Context, s: &Settings) {
+        let text = self.source.part(&self.input).to_owned();
         let service = if self.service {
             let Some((url, ollama)) = parse(&s.endpoint) else {
                 return;
@@ -214,7 +290,7 @@ impl Translator {
                     "Send this text to the service once?"
                 ),
                 url,
-                self.input.chars().count(),
+                text.chars().count(),
                 t(s.en, "симв.", "characters")
             );
             if !crate::confirm(&msg) {
@@ -224,17 +300,15 @@ impl Translator {
         } else {
             None
         };
+        self.reset();
         let (tx, rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         self.job = Some(Job {
             rx,
             cancel: cancel.clone(),
         });
-        self.out.clear();
-        self.error = false;
         let ctx = ctx.clone();
         let ru = self.ru;
-        let text = self.input.clone();
         std::thread::spawn(move || {
             let result = if let Some((url, ollama, key, model)) = service {
                 request(url, ollama, text, ru, key, model)
@@ -252,64 +326,141 @@ impl Translator {
         }
         let en = s.en;
         if let Some(job) = &self.job {
-            if let Ok(res) = job.rx.try_recv() {
-                self.job = None;
-                self.error = res.as_ref().map_or(true, |s| s.trim().is_empty());
-                self.out = res.unwrap_or_default()
+            match job.rx.try_recv() {
+                Ok(res) => {
+                    self.job = None;
+                    self.error = res.as_ref().map_or(true, |s| s.trim().is_empty());
+                    self.out = res.unwrap_or_default().replace("\r\n", "\n");
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.job = None;
+                    self.error = true;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
             }
         }
         let mut view = ViewportBuilder::default()
-            .with_title(t(en, "Перевод · Flick", "Translate · Flick"))
-            .with_inner_size([458., 510.])
-            .with_min_inner_size([365., 420.])
+            .with_title(if self.grab {
+                t(en, "Текст · Flick", "Text · Flick")
+            } else {
+                t(en, "Перевод · Flick", "Translate · Flick")
+            })
+            .with_inner_size([458., if self.grab { 254. } else { 510. }])
+            .with_min_inner_size([365., 214.])
+            .with_active(!self.grab)
             .with_always_on_top();
         if let Some(pos) = self.position {
             view = view.with_position(pos)
         }
-        ctx.show_viewport_immediate(ViewportId::from_hash_of("translation"), view, |ctx, _| {
+        let id = ViewportId::from_hash_of(if self.grab {
+            "recognized"
+        } else {
+            "translation"
+        });
+        ctx.show_viewport_immediate(id, view, |ctx, _| {
             if ctx.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape)) {
                 *self = Self::default();
+                ctx.request_repaint_of(ViewportId::ROOT);
                 return;
             }
             egui::CentralPanel::default()
-                .frame(egui::Frame::central_panel(&ctx.style()).inner_margin(18))
+                .frame(egui::Frame::central_panel(&ctx.style()).inner_margin(16))
                 .show(ctx, |ui| {
                     egui::ScrollArea::vertical().show(ui, |ui| {
-                        let busy = self.job.is_some();
-                        ui.add_enabled_ui(!busy, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.selectable_value(
-                                    &mut self.service,
-                                    false,
-                                    t(en, "На устройстве", "On device"),
-                                );
-                                ui.selectable_value(
-                                    &mut self.service,
-                                    true,
-                                    t(en, "Сервис", "Service"),
-                                );
+                        if !self.grab {
+                            ui.horizontal_wrapped(|ui| {
+                                if ui
+                                    .selectable_value(
+                                        &mut self.service,
+                                        false,
+                                        t(en, "На устройстве", "On device"),
+                                    )
+                                    .changed()
+                                    | ui.selectable_value(
+                                        &mut self.service,
+                                        true,
+                                        t(en, "Сервис", "Service"),
+                                    )
+                                    .changed()
+                                {
+                                    self.reset()
+                                }
                                 if ui
                                     .button(if self.ru { "EN → RU" } else { "RU → EN" })
                                     .clicked()
                                 {
                                     self.ru = !self.ru;
-                                    self.out.clear();
+                                    self.manual = true;
+                                    self.reset();
+                                }
+                                if self.manual && ui.button(t(en, "Авто", "Auto")).clicked() {
+                                    self.manual = false;
+                                    self.reset()
                                 }
                             });
-                            ui.add_space(8.);
-                            if ui
-                                .add(
-                                    TextEdit::multiline(&mut self.input)
-                                        .hint_text(t(en, "Текст для перевода", "Source text"))
-                                        .desired_width(f32::INFINITY)
-                                        .desired_rows(5)
-                                        .char_limit(16000),
-                                )
-                                .changed()
-                            {
-                                self.out.clear();
-                                self.error = false
+                        }
+                        ui.add_space(6.);
+                        let editor = egui::ScrollArea::vertical()
+                            .id_salt("input-scroll")
+                            .max_height(128.)
+                            .show(ui, |ui| {
+                                TextEdit::multiline(&mut self.input)
+                                    .id_salt("input")
+                                    .hint_text(t(en, "Текст для перевода", "Source text"))
+                                    .desired_width(f32::INFINITY)
+                                    .desired_rows(5)
+                                    .show(ui)
+                            })
+                            .inner;
+                        if editor.response.changed() {
+                            self.reset();
+                            self.source = Selection::default();
+                        }
+                        self.source.update(&editor);
+                        if !self.manual {
+                            self.ru = into_russian(self.source.part(&self.input))
+                        }
+                        let action = if self.source.0.is_some() {
+                            t(en, "Перевести выделение", "Translate selection")
+                        } else {
+                            t(en, "Перевести", "Translate")
+                        };
+                        ui.horizontal_wrapped(|ui| {
+                            if let Some(ok) = self.source.copy_button(ui, en, &self.input) {
+                                self.copied = Some(ok)
                             }
+                            if self.grab
+                                && ui
+                                    .add_enabled(
+                                        !self.source.part(&self.input).trim().is_empty(),
+                                        egui::Button::new(action),
+                                    )
+                                    .clicked()
+                            {
+                                let part = self.source.part(&self.input).to_owned();
+                                self.show(part, [0; 4], false, ctx, s);
+                            }
+                        });
+                        if let Some(ok) = self.copied {
+                            if ok {
+                                ui.weak(t(en, "Скопировано", "Copied"));
+                            } else {
+                                ui.colored_label(
+                                    ui.visuals().error_fg_color,
+                                    t(
+                                        en,
+                                        "Буфер обмена занят. Повторите копирование.",
+                                        "Clipboard busy. Copy again.",
+                                    ),
+                                );
+                            }
+                        }
+                        if self.grab {
+                            return;
+                        }
+                        ui.add_space(6.);
+                        let busy = self.job.is_some();
+                        ui.add_enabled_ui(!busy, |ui| {
                             let valid = if self.service {
                                 ui.label(t(
                                     en,
@@ -351,7 +502,9 @@ impl Translator {
                                     }
                                 }
                             } else {
-                                let ok = installed(&pack(), self.ru);
+                                let ok = installed(&pack(), self.ru)
+                                    || crate::words::lookup(self.source.part(&self.input), self.ru)
+                                        .is_some();
                                 ui.weak(if ok {
                                     t(
                                         en,
@@ -367,12 +520,17 @@ impl Translator {
                                 });
                                 ok
                             };
+                            if self.source.part(&self.input).chars().count() > 16000 {
+                                ui.weak(t(
+                                    en,
+                                    "Выделите до 16 000 символов",
+                                    "Select up to 16,000 characters",
+                                ));
+                            }
                             if ui
                                 .add_enabled(
-                                    valid
-                                        && !self.input.trim().is_empty()
-                                        && self.input.chars().count() <= 16000,
-                                    egui::Button::new(t(en, "Перевести", "Translate")),
+                                    valid && self.can_translate(),
+                                    egui::Button::new(action),
                                 )
                                 .clicked()
                             {
@@ -393,13 +551,20 @@ impl Translator {
                             );
                         }
                         if !self.out.is_empty() {
-                            ui.add(
-                                TextEdit::multiline(&mut self.out.as_str())
-                                    .desired_width(f32::INFINITY)
-                                    .desired_rows(6),
-                            );
-                            if ui.button(t(en, "Скопировать", "Copy")).clicked() {
-                                self.error = crate::capture::copy_text(&self.out).is_err();
+                            let result = egui::ScrollArea::vertical()
+                                .id_salt("output-scroll")
+                                .max_height(180.)
+                                .show(ui, |ui| {
+                                    TextEdit::multiline(&mut self.out.as_str())
+                                        .id_salt("output")
+                                        .desired_width(f32::INFINITY)
+                                        .desired_rows(5)
+                                        .show(ui)
+                                })
+                                .inner;
+                            self.result.update(&result);
+                            if let Some(ok) = self.result.copy_button(ui, en, &self.out) {
+                                self.copied = Some(ok)
                             }
                         }
                     });
@@ -439,4 +604,17 @@ fn real_models() {
             ch.is_ascii_alphabetic()
         }));
     }
+}
+
+#[test]
+fn phrase_selection_handles_unicode() {
+    let text = "ABC 🐈\nПривет, мир!";
+    let s = Selection(Some(6..12));
+    assert_eq!(s.part(text), "Привет");
+    assert_eq!(Selection(Some(4..5)).part(text), "🐈");
+    assert_eq!(Selection(Some(14..18)).part(text), "мир!");
+    assert_eq!(Selection(None).part(text), text);
+    assert_eq!(Selection(Some(5..22)).part(text), "");
+    assert!(into_russian("file"));
+    assert!(!into_russian(s.part(text)));
 }

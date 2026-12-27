@@ -48,6 +48,7 @@ enum Command {
     Sync(Box<Settings>),
     Preview(bool),
     Exit,
+    CheckTrayExit,
 }
 
 pub struct Native {
@@ -139,6 +140,17 @@ impl Native {
     pub fn preview(&self, nested: bool) {
         self.post(Command::Preview(nested));
     }
+    pub fn check_sender(&self) -> impl FnOnce() + Send + 'static {
+        let commands = self.commands.clone();
+        let hwnd = self.hwnd;
+        move || {
+            if hwnd != 0 && commands.send(Command::CheckTrayExit).is_ok() {
+                unsafe {
+                    PostMessageW(hwnd as HWND, WAKE, 0, 0);
+                }
+            }
+        }
+    }
 }
 
 impl Drop for Native {
@@ -221,6 +233,7 @@ impl Runtime {
                     for command in rx.try_iter() {
                         match command {
                             Command::Exit => break 'pump,
+                            Command::CheckTrayExit => self.tray_choice(4),
                             Command::Sync(next) => {
                                 let rebind = self.settings.paused != next.paused
                                     || self.settings.shortcuts != next.shortcuts
@@ -607,10 +620,6 @@ impl Runtime {
                     local(en, "Приостановить", "Pause")
                 },
             );
-            item(
-                3,
-                local(en, "Вернуть клики фрагментам", "Restore pin input"),
-            );
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
             item(4, local(en, "Выйти", "Quit"));
             SetForegroundWindow(self.hwnd);
@@ -626,13 +635,15 @@ impl Runtime {
             DestroyMenu(menu);
             // The nested popup loop may have consumed a wake message.
             PostMessageW(self.hwnd, WAKE, 0, 0);
-            match id {
-                1 => self.emit(Event::Show),
-                2 => self.emit(Event::Pause),
-                3 => self.emit(Event::Unlock),
-                4 => self.emit(Event::Quit),
-                _ => {}
-            }
+            self.tray_choice(id);
+        }
+    }
+    fn tray_choice(&self, id: i32) {
+        match id {
+            1 => self.emit(Event::Show),
+            2 => self.emit(Event::Pause),
+            4 => self.emit(Event::Quit),
+            _ => {}
         }
     }
 }

@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
- <Package Name="Flick Rust" Manufacturer="Flick" Version="0.3.2" Language="1049" Codepage="1251"
+ <Package Name="Flick Rust" Manufacturer="Flick" Version="0.3.3" Language="1049" Codepage="1251"
           UpgradeCode="B7AF8727-7987-4897-AF77-3AFC4828808F" Scope="perUser" InstallerVersion="500">
   <MajorUpgrade DowngradeErrorMessage="Установлена более новая версия Flick." />
   <MediaTemplate EmbedCab="yes" CompressionLevel="low" />

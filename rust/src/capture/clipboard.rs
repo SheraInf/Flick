@@ -75,13 +75,40 @@ unsafe fn set(format: u32, bytes: &[u8]) -> Result<(), String> {
     Err("Could not copy to clipboard".into())
 }
 
+// CF_UNICODETEXT requires CRLF and a final NUL.
+fn unicode_text(text: &str) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(2 * (text.len() + 1));
+    let mut chars = text.encode_utf16().peekable();
+    while let Some(unit) = chars.next() {
+        match unit {
+            0 => bytes.extend_from_slice(&0xfffdu16.to_le_bytes()),
+            10 | 13 => {
+                if unit == 13 && chars.peek() == Some(&10) {
+                    chars.next();
+                }
+                bytes.extend_from_slice(&[13, 0, 10, 0]);
+            }
+            _ => bytes.extend_from_slice(&unit.to_le_bytes()),
+        }
+    }
+    bytes.extend_from_slice(&[0, 0]);
+    bytes
+}
 pub fn copy_text(text: &str) -> Result<(), String> {
-    let bytes: Vec<u8> = text
-        .encode_utf16()
-        .chain([0])
-        .flat_map(u16::to_le_bytes)
-        .collect();
-    write(13, &bytes) // CF_UNICODETEXT
+    write(13, &unicode_text(text))
+}
+
+#[test]
+fn unicode_clipboard_lines() {
+    let bytes = unicode_text("Ж\n🐈\r\nTop\rEnd\0!");
+    let units = bytes
+        .chunks_exact(2)
+        .map(|p| u16::from_le_bytes([p[0], p[1]]))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        String::from_utf16(&units).unwrap(),
+        "Ж\r\n🐈\r\nTop\r\nEnd\u{fffd}!\0"
+    );
 }
 
 pub fn copy_file_drop(bytes: &[u8]) -> Result<(), String> {

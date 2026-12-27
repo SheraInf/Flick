@@ -366,8 +366,9 @@ impl Popup {
                             return Some(m);
                         }
                         WM_PAINT | WM_CHAR | WM_MOUSEMOVE | WM_MOUSEWHEEL | WM_LBUTTONUP
-                        | WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | 0x02A3 | WM_SIZE
-                        | WM_APP_UNLOCK => return Some(m),
+                        | WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | 0x02A3 | WM_SIZE => {
+                            return Some(m)
+                        }
                         _ => {}
                     }
                 }
@@ -378,7 +379,6 @@ impl Popup {
         }
     }
 }
-pub(super) const WM_APP_UNLOCK: u32 = WM_APP + 7;
 
 #[cfg(test)]
 mod tests {

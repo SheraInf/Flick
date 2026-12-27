@@ -170,7 +170,7 @@ impl Smart {
                         .id_salt(self.mode)
                         .max_height(height - 14.)
                         .show(ui, |ui| {
-                            ui.add(egui::Label::new(&self.preview).wrap().selectable(false));
+                            ui.add(egui::Label::new(&self.preview).wrap().selectable(true));
                         });
                 });
                 let result = self.output.as_deref().unwrap_or_default();

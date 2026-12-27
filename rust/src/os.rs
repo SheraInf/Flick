@@ -15,7 +15,7 @@ static MAIN: AtomicIsize = AtomicIsize::new(0);
 pub fn wake() {
     let hwnd = MAIN.load(Ordering::Relaxed) as HWND;
     unsafe {
-        if !hwnd.is_null() && IsWindowVisible(hwnd) == 0 {
+        if !hwnd.is_null() && (IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0) {
             PostMessageW(hwnd, WM_PAINT, 0, 0);
         }
     }

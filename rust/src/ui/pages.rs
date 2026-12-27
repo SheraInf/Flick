@@ -616,6 +616,28 @@ impl Flick {
             }
         });
         ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            ui.label(t(
+                en,
+                "Нашли ошибку? Напишите автору в Telegram",
+                "Found a bug? Message the developer on Telegram",
+            ));
+            if ui
+                .link("@sheradxd")
+                .on_hover_text("https://t.me/sheradxd")
+                .clicked()
+                && !crate::actions::web_link("https://t.me/sheradxd")
+                    .as_ref()
+                    .is_some_and(crate::actions::open_link)
+            {
+                self.notify(t(
+                    en,
+                    "Не удалось открыть Telegram",
+                    "Could not open Telegram",
+                ));
+            }
+        });
+        ui.separator();
         ui.horizontal(|ui| {
             if ui.button(t(en, "Обучение", "Tutorial")).clicked() {
                 self.ui.welcome = 1;

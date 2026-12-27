@@ -6,6 +6,7 @@ mod model;
 mod native;
 mod store;
 mod wheel;
+mod words;
 
 pub use model::Settings;
 pub use wheel::icon;
@@ -21,11 +22,10 @@ pub enum Event {
     Show,
     Quit,
     Pause,
-    Unlock,
     Bound(Option<String>),
     Toast(String),
     Cycle,
-    Translate(String, [i32; 4]),
+    Recognized(String, [i32; 4], bool),
     Selected(Option<image::RgbaImage>),
     Profile(String),
 }
@@ -84,6 +84,15 @@ impl Flick {
         ui::theme(ctx, &mut s);
         let (tx, rx) = mpsc::channel();
         let native = native::Native::start(tx.clone(), ctx.clone(), s.native());
+        if check.is_some() && tray {
+            let commands = native.check_sender();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1200));
+                commands();
+                std::thread::sleep(Duration::from_secs(6));
+                std::process::exit(2);
+            });
+        }
         let ui = ui::Shell::new(&s);
         Self {
             s: s.clone(),
@@ -126,6 +135,10 @@ impl Flick {
                 Event::Quit => {
                     self.quit = true;
                     ctx.send_viewport_cmd(Cmd::Close);
+                    // eframe consumes Close on the *next* frame. Windows skips
+                    // normal redraws for invisible and minimized root windows.
+                    os::wake_after(20);
+                    return;
                 }
                 Event::Bound(chord) => {
                     if let Some(combo) = &chord {
@@ -136,8 +149,9 @@ impl Flick {
                 }
                 Event::Pause => self.s.paused = !self.s.paused,
                 Event::Toast(msg) => self.notify(msg),
-                Event::Unlock => self.capture.run("unlock", ctx, &mut self.s, &self.tx),
-                Event::Translate(text, rect) => self.translator.show(text, rect),
+                Event::Recognized(text, rect, grab) => {
+                    self.translator.show(text, rect, grab, ctx, &self.s)
+                }
                 Event::Cycle => {
                     self.s.current = (self.s.current + 1) % self.s.profiles.len();
                     self.notify(self.s.profile(self.s.current).to_owned())
@@ -167,9 +181,12 @@ impl Flick {
                         "paste" | "shelf" | "quick" => {
                             self.actions.run(&id, target, ctx, &mut self.s, &self.tx)
                         }
-                        "type-translate" => self.translator.show(String::new(), [0; 4]),
+                        "type-translate" => {
+                            self.translator
+                                .show(String::new(), [0; 4], false, ctx, &self.s)
+                        }
                         "text" | "translate" | "color" | "pin" | "freeze" | "palette" | "shot"
-                        | "unlock" | "flow" | "qr" | "qr-scan" | "qr-image" => {
+                        | "flow" | "qr" | "qr-scan" | "qr-image" => {
                             self.capture.run(&id, ctx, &mut self.s, &self.tx)
                         }
                         _ if id.starts_with("flow-") => {
@@ -255,6 +272,9 @@ impl eframe::App for Flick {
             }
         }
         self.events(ctx);
+        if self.quit {
+            return;
+        }
         self.updates.tick(
             ctx,
             self.s.auto_updates && self.check.is_none(),
@@ -269,6 +289,9 @@ impl eframe::App for Flick {
         self.actions.ui(ctx, &mut self.s, &self.tx);
         self.translator.ui(ctx, &mut self.s);
         self.events(ctx);
+        if self.quit {
+            return;
+        }
         if let Some((msg, start)) = &self.toast {
             let span = Duration::from_millis(2450);
             if start.elapsed() < span {
@@ -350,7 +373,9 @@ impl eframe::App for Flick {
                 );
             }
         }
-        self.check_ui(ctx)
+        if !self.hidden {
+            self.check_ui(ctx)
+        }
     }
 }
 impl Drop for Flick {
@@ -405,7 +430,11 @@ fn main() {
             }
         }
     };
-    let tray = !check && s.onboarded && args.iter().any(|s| s == "--tray");
+    let tray = if check {
+        args.iter().any(|s| s == "--check-tray-exit")
+    } else {
+        s.onboarded && args.iter().any(|s| s == "--tray")
+    };
     let mut view = ViewportBuilder::default()
         .with_title("Flick")
         .with_inner_size([1050., 720.])

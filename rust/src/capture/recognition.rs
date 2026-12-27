@@ -7,6 +7,9 @@ use windows::{
 };
 
 fn choose(ru: String, en: String) -> String {
+    if crate::words::lookup(&en, true).is_some() && crate::words::lookup(&ru, false).is_none() {
+        return en;
+    }
     let lost_letters = en.chars().all(char::is_alphabetic)
         && ru.chars().all(char::is_alphabetic)
         && en.chars().count() > ru.chars().count()
@@ -17,6 +20,42 @@ fn choose(ru: String, en: String) -> String {
     } else {
         ru
     }
+}
+
+// Windows OCR often returns no lines at all for a tight 10–16 px selection.
+// Only sample inside the selected rectangle, never adjacent screen content.
+fn prepare(image: &RgbaImage, limit: u32, scale: u32, contrast: bool) -> Option<RgbaImage> {
+    let (w, h) = image.dimensions();
+    if w == 0 || h == 0 || h > 180 || w > limit.saturating_sub(64) {
+        return None;
+    }
+    let k = (limit.saturating_sub(64) / w.max(h)).min(match h {
+        0..=40 => scale,
+        41..=72 => 3,
+        _ => 2,
+    });
+    if k == 0 {
+        return None;
+    }
+    let gray = imageops::grayscale(image);
+    let border = (0..w)
+        .flat_map(|x| [gray[(x, 0)][0], gray[(x, h - 1)][0]])
+        .chain((0..h).flat_map(|y| [gray[(0, y)][0], gray[(w - 1, y)][0]]));
+    let dark = border.map(u32::from).sum::<u32>() < 256 * (w + h);
+    let mut pixels = imageops::resize(&gray, w * k, h * k, imageops::FilterType::Lanczos3);
+    if dark {
+        imageops::invert(&mut pixels)
+    }
+    let mut out = RgbaImage::from_pixel(w * k + 64, h * k + 64, image::Rgba([255; 4]));
+    for (x, y, p) in pixels.enumerate_pixels() {
+        let v = if contrast {
+            ((p[0] as i32 - 180) * 4 + 128).clamp(0, 255) as u8
+        } else {
+            p[0]
+        };
+        out.put_pixel(x + 32, y + 32, image::Rgba([v, v, v, 255]));
+    }
+    Some(out)
 }
 
 fn read(image: &RgbaImage, lang: &str) -> windows::core::Result<Option<String>> {
@@ -114,7 +153,40 @@ pub fn ocr(image: &RgbaImage, lang: &str) -> Result<String, String> {
     let _guard = Apartment;
     run(image, lang)
 }
+fn known(text: &str) -> bool {
+    [true, false]
+        .into_iter()
+        .any(|ru| crate::words::lookup(text, ru).is_some())
+}
 fn run(image: &RgbaImage, lang: &str) -> Result<String, String> {
+    let limit = OcrEngine::MaxImageDimension().map_err(|e| e.to_string())?;
+    if let Some(scaled) = prepare(image, limit, 3, false) {
+        let first = read(&scaled, lang).ok().flatten().unwrap_or_default();
+        let small = image.height() <= 48 && image.width() <= 1024;
+        // A high-contrast second pass can resolve thin strokes. Never rewrite
+        // an OCR string using the dictionary; only rank real OCR candidates.
+        if small && (first.is_empty() || (first.split_whitespace().count() > 1 && !known(&first))) {
+            if let Some(second) = prepare(image, limit, 4, true) {
+                if let Ok(Some(text)) = read(&second, lang) {
+                    if !text.is_empty() && (first.is_empty() || known(&text)) {
+                        return Ok(text);
+                    }
+                }
+            }
+        }
+        if !first.is_empty() {
+            return Ok(first);
+        }
+        if small {
+            if let Some(last) = prepare(image, limit, 5, false) {
+                if let Ok(Some(text)) = read(&last, lang) {
+                    if !text.is_empty() {
+                        return Ok(text);
+                    }
+                }
+            }
+        }
+    }
     read(image, lang)
         .map_err(|e| format!("Windows OCR · {}", e.code()))?
         .ok_or_else(|| "Установите пакет OCR Windows / Install Windows OCR (RU, EN)".into())
@@ -144,6 +216,48 @@ mod tests {
     #[ignore = "Requires the Windows Russian OCR language pack"]
     fn windows_ocr_russian() {
         synthetic_ocr("Привет мир", "ru");
+    }
+
+    #[test]
+    #[ignore = "Requires EN and RU Windows OCR"]
+    fn windows_ocr_tight_crops() {
+        let mut failures = Vec::new();
+        for (word, size, dark) in [
+            ("Hello", 12, true),
+            ("Open", 14, false),
+            ("Save", 13, true),
+            ("cat", 14, false),
+            ("File", 14, true),
+            ("Help", 14, false),
+            ("hello world", 13, true),
+            ("Привет", 12, false),
+            ("Кот", 14, true),
+            ("Новая папка", 14, false),
+            ("Доброе утро", 13, true),
+        ] {
+            let mut f = Surface::new(300, 48).unwrap();
+            let background = if dark { 24 } else { 253 };
+            f.pixels().fill(background);
+            f.text(5, 5, size, if dark { 0xf5f5f5 } else { 0x131313 }, word);
+            let img = f.image([0, 0, 300, 48]);
+            let mut bounds = [300, 48, 0, 0];
+            for (x, y, p) in img.enumerate_pixels() {
+                if p[0] != background {
+                    bounds[0] = bounds[0].min(x - 1);
+                    bounds[1] = bounds[1].min(y - 1);
+                    bounds[2] = bounds[2].max(x + 2);
+                    bounds[3] = bounds[3].max(y + 2);
+                }
+            }
+            let [x, y, r, b] = bounds;
+            let crop = imageops::crop_imm(&img, x, y, r - x, b - y).to_image();
+            let result = ocr(&crop, "auto").unwrap();
+            println!("{word} {:?} -> {result:?}", crop.dimensions());
+            if result.to_lowercase() != word.to_lowercase() {
+                failures.push(word)
+            }
+        }
+        assert!(failures.is_empty(), "{failures:?}");
     }
 
     #[test]

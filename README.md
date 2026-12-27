@@ -45,14 +45,14 @@ The screenshots use a custom shortcut. The default is <kbd>Alt</kbd> + <kbd>Spac
 
 | Tool | What it does |
 | :--- | :--- |
-| **Text / OCR** | Recognizes text in a selected screen area using Windows OCR. |
+| **Text / OCR** | Copies text from a screen region. Select a phrase in the result to copy or translate just that part. |
 | **QR codes** | Reads QR codes from the screen or a clipboard image and turns text or a link into a code for your phone. |
 | **Screenshot and Snip** | Copies a screen region or pins it above other windows. |
 | **Color Picker and Palette** | Samples pixel colors and stores recent colors and palette collections. |
 | **Freeze** | Freezes the screen so you can annotate, copy, and save the result. |
 | **Shelf** | Temporarily holds files, images, and text for moving between applications. |
 | **Smart Paste** | Converts keyboard layouts and letter case, formats JSON, and removes extra spaces and duplicates. |
-| **Translation** | Translates typed or recognized text, including offline English ↔ Russian translation. |
+| **Translation** | Translates screen text offline between English and Russian. Type text manually or copy a selection from either the original or the translation. |
 | **Quick Actions** | Opens apps, folders, and websites; controls windows and media playback. |
 | **Flows** | Combines tools into customizable sequences of actions. |
 
@@ -160,6 +160,10 @@ cd Flick
 See [RUST.md](RUST.md) for detailed commands and checks for OCR, translation models, and UI.
 
 GitHub Actions tests and builds Windows packages when code, assets, or build scripts change in `main`. Successful builds of new code are published to Releases under version `v0.3.N`. The initial import, manual runs, and documentation-only changes do not create a new release.
+
+### Found a bug?
+
+Message the developer on Telegram [@sheradxd](https://t.me/sheradxd). Include your Flick version, what you did and what happened. The same link is available in Flick settings.
 
 ### Project status
 

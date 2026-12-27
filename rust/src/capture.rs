@@ -117,10 +117,6 @@ impl Capture {
                 ctx.request_repaint();
                 return;
             }
-            "unlock" => {
-                pin::unlock();
-                return;
-            }
             "text" | "shot" | "flow" | "pin" | "color" | "translate" | "freeze" => {}
             _ => return,
         }
@@ -133,6 +129,12 @@ impl Capture {
         if flag.swap(true, Ordering::AcqRel) {
             if id == "flow" {
                 host.send(Event::Selected(None));
+            } else {
+                host.toast(t(
+                    host.en,
+                    "Завершите предыдущее действие",
+                    "Finish the previous action first",
+                ));
             }
             return;
         }
@@ -168,7 +170,6 @@ impl Capture {
                 host.copied(copy_text(&values[*format]));
                 return;
             }
-            drop(busy);
             if result.is_err() {
                 host.toast(failed);
             }
@@ -182,6 +183,8 @@ impl Capture {
                 "flow" => host.send(Event::Selected(Some(image))),
                 "shot" => host.copied(copy_image(&image)),
                 "pin" => {
+                    // Only pins outlive the capture. Keep OCR copies in selection order.
+                    drop(busy);
                     if pin::run(&host, image, rect).is_err() {
                         host.toast(failed)
                     }
@@ -190,8 +193,7 @@ impl Capture {
                     Ok(text) if text.is_empty() => {
                         host.toast(t(host.en, "Текст не найден", "No text found"))
                     }
-                    Ok(text) if id == "translate" => host.send(Event::Translate(text, rect)),
-                    Ok(text) => host.copied(copy_text(&text)),
+                    Ok(text) => host.send(Event::Recognized(text, rect, id == "text")),
                     Err(message) => host.toast(message),
                 },
                 _ => {}

@@ -6,124 +6,126 @@
 
 **One gesture. Infinite possibilities.**
 
-Радиальное меню и набор быстрых инструментов для Windows 11.<br>
-Захват экрана, OCR, перевод, цвета, буфер обмена и автоматизация — в одном жесте.
+**English** · [Русский](README.ru.md)
+
+A radial menu and a collection of quick tools for Windows 11.<br>
+Screen capture, OCR, translation, colors, clipboard tools, and automation in one gesture.
 
 [![Windows 11 x64](https://img.shields.io/badge/Windows-11%20x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/SheraInf/Flick/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-native-B9A0FF?style=flat-square&logo=rust&logoColor=white)](rust/Cargo.toml)
 [![Release](https://img.shields.io/github/v/release/SheraInf/Flick?style=flat-square&color=B9A0FF)](https://github.com/SheraInf/Flick/releases/latest)
 [![Build](https://github.com/SheraInf/Flick/actions/workflows/windows.yml/badge.svg)](https://github.com/SheraInf/Flick/actions/workflows/windows.yml)
 
-**[Скачать Flick](https://github.com/SheraInf/Flick/releases/latest) · [Документация](RUST.md) · [Roadmap](ROADMAP.md)**
+**[Download Flick](https://github.com/SheraInf/Flick/releases/latest) · [Documentation](RUST.md) · [Roadmap](ROADMAP.md)**
 
 </div>
 
 ---
 
-## Что такое Flick?
+## What is Flick?
 
-Flick сокращает количество переключений между приложениями. Вместо поиска нужной утилиты удерживайте <kbd>Alt</kbd> + <kbd>Space</kbd>, направьте курсор к нужному сектору и отпустите клавиши.
+Flick helps you switch between apps less often. Instead of searching for a utility, hold <kbd>Alt</kbd> + <kbd>Space</kbd>, move your cursor toward a tool's sector, and release the keys.
 
-Меню открывается у курсора, настраивается под ваш рабочий процесс и может менять набор инструментов в зависимости от активного приложения. Для отмены просто вернитесь в центр меню или нажмите <kbd>Esc</kbd>.
+The radial menu opens at your cursor, adapts to your workflow, and can change its tools depending on the active application. To cancel, simply return to the center or press <kbd>Esc</kbd>.
 
-## Возможности
+## Features
 
-| Инструмент | Что он делает |
+| Tool | What it does |
 | :--- | :--- |
-| **Текст / OCR** | Распознаёт текст с выбранной области экрана средствами Windows OCR. |
-| **Снимок и фрагмент** | Копирует область экрана или закрепляет её поверх других окон. |
-| **Пипетка и палитра** | Считывает цвет пикселя, сохраняет недавние цвета и коллекции палитр. |
-| **Заморозка** | Фиксирует изображение экрана для разметки, копирования и сохранения результата. |
-| **Полка** | Временно собирает файлы, изображения и текст для переноса между приложениями. |
-| **Умная вставка** | Меняет раскладку, регистр, форматирует JSON, убирает лишние пробелы и дубликаты. |
-| **Перевод** | Переводит введённый или распознанный текст, в том числе локально EN ↔ RU. |
-| **Быстрые действия** | Запускает приложения, папки и сайты, управляет окнами и мультимедиа. |
-| **Flows** | Объединяет инструменты в настраиваемые последовательности действий. |
+| **Text / OCR** | Recognizes text in a selected screen area using Windows OCR. |
+| **Screenshot and Snip** | Copies a screen region or pins it above other windows. |
+| **Color Picker and Palette** | Samples pixel colors and stores recent colors and palette collections. |
+| **Freeze** | Freezes the screen so you can annotate, copy, and save the result. |
+| **Shelf** | Temporarily holds files, images, and text for moving between applications. |
+| **Smart Paste** | Converts keyboard layouts and letter case, formats JSON, and removes extra spaces and duplicates. |
+| **Translation** | Translates typed or recognized text, including offline English ↔ Russian translation. |
+| **Quick Actions** | Opens apps, folders, and websites; controls windows and media playback. |
+| **Flows** | Combines tools into customizable sequences of actions. |
 
-### Меню под вас
+### Make the menu your own
 
-- От 3 до 8 секторов, перетаскивание инструментов, настройка значков и цветов.
-- Вложенное меню «Ещё», собственные сочетания клавиш и жесты боковой кнопкой мыши (XButton2).
-- Профили привязаны к именам EXE: например, отдельное меню для графического редактора и браузера.
-- Тёмная, светлая и системная темы, настройки прозрачности, размеров и анимации.
-- Интерфейс на русском и английском языках.
+- Choose 3–8 sectors, drag and drop tools, and customize icons and colors.
+- Use a nested More menu, custom hotkeys, and gestures with the secondary mouse side button (XButton2).
+- Assign profiles to EXE names, with separate menus for a graphics editor and browser, for example.
+- Choose dark, light, or system themes, and adjust opacity, size, and animation.
+- Use the interface in English or Russian.
 
-### Flows — автоматизация без скриптов
+### Flows: automation without scripting
 
-Собирайте последовательности из готовых блоков и назначайте им собственные горячие клавиши или сектор меню.
+Build sequences from ready-made action blocks and assign them a custom hotkey or radial menu sector.
 
-| Пример | Последовательность |
+| Example | Sequence |
 | :--- | :--- |
-| Текст из изображения | Захват области → OCR → копирование |
-| Подготовка картинки | Захват области → изменение размера → WebP → сохранение |
-| Быстрая обработка текста | Текст из буфера → убрать дубликаты → копирование |
-| Рабочий профиль | Выбор профиля → запуск программы → размещение окна |
+| Extract text from an image | Capture region → OCR → Copy |
+| Prepare an image | Capture region → Resize → WebP → Save |
+| Process text quickly | Clipboard text → Remove duplicates → Copy |
+| Start a workspace | Select profile → Launch app → Position window |
 
-Flows проверяет типы данных в цепочке. Запуск EXE требует подтверждения; произвольные команды не поддерживаются.
+Flows validates data types throughout a sequence. Launching an EXE requires confirmation; arbitrary commands are not supported.
 
-## Скачать и установить
+## Download and install
 
-**Системные требования:** Windows 11 x64, графический драйвер с поддержкой OpenGL. Готовому приложению не нужны установленный Rust, .NET или права администратора для обычной работы.
+**System requirements:** Windows 11 x64 and a graphics driver with OpenGL support. The packaged app does not require Rust, .NET, or administrator rights for normal use.
 
-| Вариант | Скачать |
+| Edition | Download |
 | :--- | :--- |
-| Установщик MSI | [Flick-Rust-Setup-x64.msi](https://github.com/SheraInf/Flick/releases/latest/download/Flick-Rust-Setup-x64.msi) |
+| MSI installer | [Flick-Rust-Setup-x64.msi](https://github.com/SheraInf/Flick/releases/latest/download/Flick-Rust-Setup-x64.msi) |
 | Portable | [Flick-Rust-Portable-x64.zip](https://github.com/SheraInf/Flick/releases/latest/download/Flick-Rust-Portable-x64.zip) |
-| Исполняемый файл | [Flick.exe](https://github.com/SheraInf/Flick/releases/latest/download/Flick.exe) |
-| Локальный перевод EN ↔ RU | [Flick-Offline-EN-RU.zip](https://github.com/SheraInf/Flick/releases/download/v0.3.0/Flick-Offline-EN-RU.zip) |
-| Все версии и контрольные суммы | [GitHub Releases](https://github.com/SheraInf/Flick/releases) |
+| Standalone executable | [Flick.exe](https://github.com/SheraInf/Flick/releases/latest/download/Flick.exe) |
+| Offline translation EN ↔ RU | [Flick-Offline-EN-RU.zip](https://github.com/SheraInf/Flick/releases/download/v0.3.0/Flick-Offline-EN-RU.zip) |
+| All versions and checksums | [GitHub Releases](https://github.com/SheraInf/Flick/releases) |
 
-1. Установите MSI и откройте **Flick Rust** через меню «Пуск». Для portable-версии распакуйте ZIP в папку с правом записи и запустите `Flick.exe`.
-2. Проверьте активное сочетание на главной странице. При конфликте Flick пробует `Ctrl+Alt+Space`, затем `Ctrl+Alt+Shift+Space`.
-3. Настройте секторы и попробуйте вызвать меню.
-4. Закройте окно, чтобы оставить Flick в трее. Для полного завершения выберите «Выход» в трее.
+1. Install the MSI and open **Flick Rust** from the Start menu. For the portable edition, extract the ZIP to a writable folder and run `Flick.exe`.
+2. Check the active hotkey on the home page. If the default conflicts with another application, Flick tries `Ctrl+Alt+Space`, then `Ctrl+Alt+Shift+Space`.
+3. Customize the sectors and try opening the menu.
+4. Close the window to keep Flick running in the system tray. To quit completely, select Exit from the tray menu.
 
 > [!NOTE]
-> Выпуски пока не подписаны издателем. Скачивайте пакеты из официального репозитория и при необходимости сверяйте их с `SHA256-Rust.txt` в Releases.
+> Releases are not yet signed by the publisher. Download packages from this official repository and verify them against `SHA256-Rust.txt` in Releases when needed.
 
-## Локальный перевод
+## Offline translation
 
-OCR и автономный перевод выполняются на устройстве. Для EN ↔ RU скачайте необязательный языковой пакет из таблицы выше и распакуйте папку `Offline` рядом с `Flick.exe`.
+OCR and offline translation run on your device. For English ↔ Russian translation, download the optional language pack from the table above and extract the `Offline` folder next to `Flick.exe`.
 
-Для MSI это путь:
+For the MSI edition, the path is:
 
 ```text
 %LOCALAPPDATA%\Programs\Flick Rust\Offline\python.exe
 ```
 
-- Для распознавания текста с экрана установите соответствующие языковые компоненты Windows OCR.
-- На вкладке «На устройстве» используется локальный пакет Python, CTranslate2 и SentencePiece.
-- На вкладке «Сервис» доступны LibreTranslate и локальная Ollama. Перед каждой отправкой текста Flick показывает адрес и запрашивает согласие.
+- Install the corresponding Windows OCR language components to recognize text on your screen.
+- The on-device translation tab uses a local package with Python, CTranslate2, and SentencePiece.
+- The service tab supports LibreTranslate and local Ollama. Before sending any text, Flick displays the destination address and asks for your consent.
 
-## Приватность и хранение данных
+## Privacy and data storage
 
-Flick не сохраняет историю содержимого буфера, снимки, OCR-текст и ключи сервисов в настройках. Настройки, профили, палитры и Flows хранятся локально:
+Flick does not persist clipboard content history, screenshots, OCR text, or service keys in its settings. Settings, profiles, palettes, and Flows are stored locally:
 
 ```text
 %LOCALAPPDATA%\Flick\Rust\flick.db
 ```
 
-При первом запуске совместимые данные предыдущей версии импортируются из `%LOCALAPPDATA%\Flick\flick.db` без изменения старой базы. Portable-версия тоже использует профиль Windows.
+On the first launch, compatible data from the previous version is imported from `%LOCALAPPDATA%\Flick\flick.db` without modifying the old database. The portable edition also uses the Windows user profile.
 
-## Обновления
+## Updates
 
-Откройте «Настройки» → «Проверить на GitHub». Автоматическая проверка при запуске и каждые 6 часов выключена по умолчанию и включается по желанию.
+Open Settings and select Check on GitHub. Automatic checks at startup and every six hours are disabled by default and can be enabled at any time.
 
-Flick проверяет размер и SHA-256 загружаемого пакета по данным GitHub. Перед установкой сохраните временные фрагменты и данные полки. Для portable выберите «Обновить и перезапустить», для MSI — «Запустить установщик». Языковой пакет Offline скачивать повторно не нужно.
+Flick verifies the downloaded package's size and SHA-256 checksum against GitHub's metadata. Save temporary snips and Shelf contents before installing an update. For the portable edition, choose Update and restart; for MSI, launch the installer. The Offline language pack does not need to be downloaded again.
 
-## Разработка
+## Development
 
-Flick написан на Rust. Радиальное меню, горячие клавиши, системный трей и интеграции реализованы через Win32/WinRT; интерфейс — egui/eframe с OpenGL; локальное хранилище — Windows SQLite.
+Flick is written in Rust. The radial menu, hotkeys, system tray, and integrations use Win32/WinRT. The interface uses egui/eframe with OpenGL, and local storage uses Windows SQLite.
 
 ```text
-rust/src/           Основной код Rust
-src/Assets/         Иконки и ресурсы
-src/Extras/         Локальный переводчик
-build/              Сборка, тесты и упаковка MSI
+rust/src/           Main Rust source code
+src/Assets/         Icons and assets
+src/Extras/         Offline translator
+build/              Build, tests, and MSI packaging
 .github/workflows/  GitHub Actions
 ```
 
-Для сборки нужны PowerShell 7, Rust GNU x64, LLVM MinGW и WiX 4.
+Building requires PowerShell 7, Rust GNU x64, LLVM MinGW, and WiX 4.
 
 ```powershell
 git clone https://github.com/SheraInf/Flick.git
@@ -131,18 +133,18 @@ cd Flick
 ./build/rust.ps1 -Test -Package
 ```
 
-Подробные команды, проверки OCR, моделей и интерфейса: [RUST.md](RUST.md).
+See [RUST.md](RUST.md) for detailed commands and checks for OCR, translation models, and UI.
 
-GitHub Actions проверяет и собирает Windows-пакеты при изменениях кода, ресурсов и сборочных сценариев в `main`. Успешные сборки нового кода публикуются в Releases под версией `v0.3.N`; первый импорт, ручной запуск и изменения только документации не создают новый выпуск.
+GitHub Actions tests and builds Windows packages when code, assets, or build scripts change in `main`. Successful builds of new code are published to Releases under version `v0.3.N`. The initial import, manual runs, and documentation-only changes do not create a new release.
 
-### Статус проекта
+### Project status
 
-Flick находится в активной разработке. Предстоит дополнительное тестирование со смешанным DPI, несколькими мониторами, восстановлением после сна и установкой/обновлением на чистой системе. Актуальный план: [ROADMAP.md](ROADMAP.md).
+Flick is in active development. Additional testing is planned for mixed DPI settings, multiple monitors, wake from sleep, and clean installations and updates. See the [roadmap](ROADMAP.md) for the current plan.
 
 ---
 
 <div align="center">
 
-Создано [SheraInf](https://github.com/SheraInf) · [Сообщить о проблеме](https://github.com/SheraInf/Flick/issues) · [Все выпуски](https://github.com/SheraInf/Flick/releases)
+Created by [SheraInf](https://github.com/SheraInf) · [Report an issue](https://github.com/SheraInf/Flick/issues) · [All releases](https://github.com/SheraInf/Flick/releases)
 
 </div>

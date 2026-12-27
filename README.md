@@ -26,6 +26,8 @@ Screen capture, OCR, translation, colors, clipboard tools, and automation in one
 
 Flick helps you switch between apps less often. Instead of searching for a utility, hold <kbd>Alt</kbd> + <kbd>Space</kbd>, move your cursor toward a tool's sector, and release the keys.
 
+![Hold Alt and Space to open the radial menu, move from Pin to Color, then release the keys to select the color picker.](docs/radial-menu-en.gif)
+
 The radial menu opens at your cursor, adapts to your workflow, and can change its tools depending on the active application. To cancel, simply return to the center or press <kbd>Esc</kbd>.
 
 ![Flick in light mode with eight tools arranged around the center of the radial menu](docs/flick-en.png)

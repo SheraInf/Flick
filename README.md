@@ -28,6 +28,17 @@ Flick helps you switch between apps less often. Instead of searching for a utili
 
 The radial menu opens at your cursor, adapts to your workflow, and can change its tools depending on the active application. To cancel, simply return to the center or press <kbd>Esc</kbd>.
 
+![Flick in light mode with eight tools arranged around the center of the radial menu](docs/flick-en.png)
+
+<details>
+<summary>View dark mode with the Russian interface</summary>
+
+![Flick in dark mode with Russian labels on the radial menu and sidebar](docs/flick-ru.png)
+
+</details>
+
+The screenshots use a custom shortcut. The default is <kbd>Alt</kbd> + <kbd>Space</kbd>.
+
 ## Features
 
 | Tool | What it does |

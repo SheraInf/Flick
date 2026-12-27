@@ -25,6 +25,15 @@ try {
     if ($Offline) {$flags+='--offline'}
     Set-Location rust
     $out=New-Item -ItemType Directory -Force "$base\dist\Rust"
+    $pack="$base\dist\Flick-Offline-EN-RU.zip"
+    if ($Package -or $WithModels) {
+        if (!(Test-Path -LiteralPath $pack)) {
+            if ($Offline) {throw 'Offline build requires dist/Flick-Offline-EN-RU.zip'}
+            curl.exe -fsSL --retry 3 -o $pack https://github.com/SheraInf/Flick/releases/download/v0.3.0/Flick-Offline-EN-RU.zip
+            if ($LASTEXITCODE) {throw 'Language pack download failed'}
+        }
+        if ((Get-FileHash -LiteralPath $pack).Hash -ne '06d5fc4276e6395a2878d4b98d58b5b5fd7a65aa67b683120f0d09ad85ea462e') {throw 'Language pack SHA-256 mismatch'}
+    }
     if ($WithModels -and !(Test-Path "$out\Offline\python.exe")) {
         if (Test-Path ../dist/Flick-Offline-EN-RU.zip) {
             Expand-Archive -LiteralPath ../dist/Flick-Offline-EN-RU.zip -DestinationPath $out
@@ -38,7 +47,7 @@ try {
             if ($LASTEXITCODE) {throw 'Offline model or OCR check failed'}
         }
     }
-    cargo build @flags
+    cargo build @flags --bin Flick
     if ($LASTEXITCODE) {throw 'Rust build failed'}
     Copy-Item -LiteralPath target/release/Flick.exe -Destination $out
     if (!$Package) {return}
@@ -57,6 +66,29 @@ try {
         }
     }
     [IO.File]::WriteAllText("$out\NOTICES.txt",$notices.ToString())
+    # Generate a trusted uninstall list only from verified distribution files.
+    New-Item -ItemType Directory -Force "$base\.tools" | Out-Null
+    $manifest="$base\.tools\installed-files.txt"
+    $list=[Text.StringBuilder]::new()
+    [void]$list.AppendLine((Get-FileHash "$out\NOTICES.txt").Hash+'  NOTICES.txt')
+    $zip=[IO.Compression.ZipFile]::OpenRead($pack)
+    try {
+        foreach($entry in $zip.Entries) {
+            if (!$entry.Name) {continue}
+            $relative=$entry.FullName.Replace('\','/')
+            if (!$relative.StartsWith('Offline/')) {throw "Invalid language pack path"}
+            $stream=$entry.Open()
+            try {$hash=(Get-FileHash -InputStream $stream).Hash} finally {$stream.Dispose()}
+            [void]$list.AppendLine($hash+'  '+$relative)
+        }
+    } finally {$zip.Dispose()}
+    [IO.File]::WriteAllText($manifest,$list.ToString())
+    $env:FLICK_FILE_LIST=$manifest
+    try {
+        cargo build @flags --bin Uninstall
+        if ($LASTEXITCODE) {throw 'Uninstall build failed'}
+    } finally {Remove-Item Env:FLICK_FILE_LIST}
+    Copy-Item -LiteralPath target/release/Uninstall.exe -Destination $out
     Set-Location $base
     if (Test-Path .tools/sdk/dotnet.exe) {
         $env:DOTNET_ROOT=(Resolve-Path .tools/sdk)
@@ -68,9 +100,18 @@ try {
     elseif (Test-Path .tools/wix/wix.exe) {& .tools/wix/wix.exe @wixArgs}
     else {wix @wixArgs}
     if($LASTEXITCODE){throw 'WiX failed'}
-    tar.exe -a -cf dist/Flick-Rust-Portable-x64.zip -C dist/Rust Flick.exe NOTICES.txt
+    tar.exe -a -cf dist/Flick-Rust-Portable-x64.zip -C dist/Rust Flick.exe Uninstall.exe NOTICES.txt
     if ($LASTEXITCODE){throw 'Portable archive failed'}
+    # Reuse the original zip entries. Never publish a working Offline directory.
+    $full="$base\dist\Flick-Rust-Portable-Offline-x64.zip"
+    Copy-Item -LiteralPath $pack -Destination $full -Force
+    $zip=[IO.Compression.ZipFile]::Open($full,[IO.Compression.ZipArchiveMode]::Update)
+    try {
+        foreach ($name in 'Flick.exe','Uninstall.exe','NOTICES.txt'){
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,"$out\$name",$name)
+        }
+    } finally {$zip.Dispose()}
     tar.exe -a -cf dist/Flick-Rust-Source.zip .github/workflows/windows.yml .gitignore rust/.gitignore rust/src rust/build.rs rust/Flick.rc rust/Cargo.toml rust/Cargo.lock build/Flick-Rust.wxs build/rust.ps1 build/check-tray.ps1 build/version.ps1 src/Assets src/app.manifest src/Extras/translate_local.py README.md README.ru.md docs/flick-ru.png docs/flick-en.png docs/radial-menu-ru.gif docs/radial-menu-en.gif ROADMAP.md RUST.md
     if ($LASTEXITCODE){throw 'Source archive failed'}
-    Get-FileHash dist/Flick-Rust-*.zip,dist/Flick-Rust-*.msi,dist/Rust/Flick.exe,dist/Rust/NOTICES.txt | ForEach-Object {"$($_.Hash)  $([IO.Path]::GetFileName($_.Path))"} | Set-Content -Encoding ascii dist/SHA256-Rust.txt
+    Get-FileHash dist/Flick-Rust-Portable-x64.zip,dist/Flick-Rust-Portable-Offline-x64.zip,dist/Flick-Rust-Source.zip,dist/Flick-Offline-EN-RU.zip,dist/Flick-Rust-Setup-x64.msi,dist/Rust/Flick.exe,dist/Rust/Uninstall.exe,dist/Rust/NOTICES.txt | ForEach-Object {"$($_.Hash)  $([IO.Path]::GetFileName($_.Path))"} | Set-Content -Encoding ascii dist/SHA256-Rust.txt
 } finally { Pop-Location }

@@ -1,5 +1,7 @@
 .tools/
 bin/
+!rust/src/bin/
+!rust/src/bin/Uninstall.rs
 obj/
 dist/
 graphify-out/

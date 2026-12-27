@@ -37,6 +37,7 @@ const WAKE: u32 = WM_APP + 32;
 const TRAY: u32 = WM_APP + 33;
 const POWER: u32 = WM_APP + 34;
 const RECOVER_TRAY: u32 = WM_APP + 35;
+const TRAY_ACTION: u32 = WM_APP + 36;
 const HOTKEY: i32 = 0x3100;
 const TIMER: usize = 1;
 
@@ -169,12 +170,28 @@ impl Drop for Native {
 
 thread_local! {
     static TASKBAR: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static TEST_MENU: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 // Sent broadcasts can also arrive during API calls and modal tray menus.
 // Defer them so the runtime is only ever borrowed by the outer message loop.
 unsafe extern "system" fn window_proc(hwnd: HWND, id: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match id {
+        TRAY => {
+            // Shell notifications may arrive as sent messages, including
+            // during nested Win32 loops. Dispatch outside this callback.
+            if matches!(l as u32, WM_LBUTTONUP | WM_RBUTTONUP | WM_CONTEXTMENU) {
+                PostMessageW(hwnd, TRAY_ACTION, w, l);
+            }
+            return 0;
+        }
+        WM_ENTERIDLE if TEST_MENU.replace(false) => {
+            // Only in --check-ui --check-tray-exit. Exercise this thread's
+            // real popup without injecting keyboard input into the desktop.
+            PostMessageW(hwnd, WM_KEYDOWN, VK_DOWN as usize, 1);
+            PostMessageW(hwnd, WM_KEYDOWN, VK_UP as usize, 1);
+            PostMessageW(hwnd, WM_KEYDOWN, VK_RETURN as usize, 1);
+        }
         WM_MOUSEACTIVATE => return MA_NOACTIVATE as isize,
         WM_CLOSE => return 0,
         WM_POWERBROADCAST => {
@@ -233,7 +250,10 @@ impl Runtime {
                     for command in rx.try_iter() {
                         match command {
                             Command::Exit => break 'pump,
-                            Command::CheckTrayExit => self.tray_choice(4),
+                            Command::CheckTrayExit => unsafe {
+                                TEST_MENU.set(true);
+                                SendMessageW(self.hwnd, TRAY, 1, WM_RBUTTONUP as isize);
+                            },
                             Command::Sync(next) => {
                                 let rebind = self.settings.paused != next.paused
                                     || self.settings.shortcuts != next.shortcuts
@@ -259,9 +279,9 @@ impl Runtime {
                         }
                     }
                 }
-                TRAY => match l as u32 {
+                TRAY_ACTION => match l as u32 {
                     WM_LBUTTONUP => self.emit(Event::Show),
-                    WM_RBUTTONUP => self.popup(),
+                    WM_RBUTTONUP | WM_CONTEXTMENU => self.popup(),
                     _ => {}
                 },
                 RECOVER_TRAY => self.tray(true),
@@ -597,7 +617,8 @@ impl Runtime {
         }
     }
 
-    fn popup(&self) {
+    fn popup(&mut self) {
+        self.hide();
         let Some(p) = cursor() else {
             return;
         };
@@ -621,17 +642,40 @@ impl Runtime {
                 },
             );
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
-            item(4, local(en, "Выйти", "Quit"));
-            SetForegroundWindow(self.hwnd);
+            item(4, local(en, "Выйти из Flick", "Quit Flick"));
+            // The wheel is a hidden, non-activating click-through overlay.
+            // Give the tray menu a separate, activatable owner instead.
+            let owner = CreateWindowExW(
+                WS_EX_TOOLWINDOW,
+                w!("FlickRustWheel"),
+                w!("Flick Tray"),
+                WS_POPUP,
+                p.x,
+                p.y,
+                1,
+                1,
+                null_mut(),
+                null_mut(),
+                GetModuleHandleW(null()),
+                null(),
+            );
+            if owner.is_null() {
+                DestroyMenu(menu);
+                self.emit(Event::Show);
+                return;
+            }
+            ShowWindow(owner, SW_SHOW);
+            SetForegroundWindow(owner);
             let id = TrackPopupMenu(
                 menu,
                 TPM_RETURNCMD | TPM_RIGHTBUTTON,
                 p.x,
                 p.y,
                 0,
-                self.hwnd,
+                owner,
                 null(),
             );
+            DestroyWindow(owner);
             DestroyMenu(menu);
             // The nested popup loop may have consumed a wake message.
             PostMessageW(self.hwnd, WAKE, 0, 0);

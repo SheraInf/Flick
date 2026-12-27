@@ -45,13 +45,14 @@ jobs:
       - name: Stage only public files
         run: |
           New-Item release -ItemType Directory
-          Copy-Item dist/Rust/Flick.exe,dist/Rust/NOTICES.txt,dist/Flick-Rust-Setup-x64.msi,dist/Flick-Rust-Portable-x64.zip,dist/Flick-Rust-Source.zip,dist/SHA256-Rust.txt release/
-          if ((Get-ChildItem release -File).Count -ne 6) {throw 'Missing package'}
+          Copy-Item dist/Rust/Flick.exe,dist/Rust/Uninstall.exe,dist/Flick-Offline-EN-RU.zip,dist/Flick-Rust-Portable-Offline-x64.zip,dist/Rust/NOTICES.txt,dist/Flick-Rust-Setup-x64.msi,dist/Flick-Rust-Portable-x64.zip,dist/Flick-Rust-Source.zip,dist/SHA256-Rust.txt release/
+          if ((Get-ChildItem release -File).Count -ne 9) {throw 'Missing package'}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: windows-x64
           path: release/
           if-no-files-found: error
+          compression-level: 0
           retention-days: 5
   release:
     needs: build
@@ -74,5 +75,5 @@ jobs:
           set -euo pipefail
           [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA" ] || exit 0
           tag="v0.3.$GITHUB_RUN_NUMBER"
-          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Flick $tag" --notes "Windows 11 x64 · [Пакет перевода EN ↔ RU](https://github.com/SheraInf/Flick/releases/download/v0.3.0/Flick-Offline-EN-RU.zip) · [Изменения](https://github.com/SheraInf/Flick/commit/$GITHUB_SHA)" release/*
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Flick $tag" --notes "Windows 11 x64 · [Portable + Offline EN ↔ RU](https://github.com/SheraInf/Flick/releases/download/$tag/Flick-Rust-Portable-Offline-x64.zip) · [Пакет перевода](https://github.com/SheraInf/Flick/releases/download/$tag/Flick-Offline-EN-RU.zip) · [Изменения](https://github.com/SheraInf/Flick/commit/$GITHUB_SHA)" release/*
           gh release edit "$tag" --draft=false --latest

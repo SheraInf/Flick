@@ -94,32 +94,39 @@ Flows проверяет типы данных в цепочке. Запуск E
 | Вариант | Скачать |
 | :--- | :--- |
 | Установщик MSI | [Flick-Rust-Setup-x64.msi](https://github.com/SheraInf/Flick/releases/latest/download/Flick-Rust-Setup-x64.msi) |
+| Portable + Offline EN ↔ RU | [Flick-Rust-Portable-Offline-x64.zip](https://github.com/SheraInf/Flick/releases/latest/download/Flick-Rust-Portable-Offline-x64.zip) |
 | Portable | [Flick-Rust-Portable-x64.zip](https://github.com/SheraInf/Flick/releases/latest/download/Flick-Rust-Portable-x64.zip) |
 | Исполняемый файл | [Flick.exe](https://github.com/SheraInf/Flick/releases/latest/download/Flick.exe) |
-| Локальный перевод EN ↔ RU | [Flick-Offline-EN-RU.zip](https://github.com/SheraInf/Flick/releases/download/v0.3.0/Flick-Offline-EN-RU.zip) |
+| Локальный перевод EN ↔ RU | [Flick-Offline-EN-RU.zip](https://github.com/SheraInf/Flick/releases/latest/download/Flick-Offline-EN-RU.zip) |
 | Все версии и контрольные суммы | [GitHub Releases](https://github.com/SheraInf/Flick/releases) |
 
 1. Установите MSI и откройте **Flick Rust** через меню «Пуск». Для portable-версии распакуйте ZIP в папку с правом записи и запустите `Flick.exe`.
 2. Проверьте активное сочетание на главной странице. При конфликте Flick пробует `Ctrl+Alt+Space`, затем `Ctrl+Alt+Shift+Space`.
 3. Настройте секторы и попробуйте вызвать меню.
-4. Закройте окно, чтобы оставить Flick в трее. Для полного завершения выберите «Выход» в трее.
+4. Закройте окно, чтобы оставить Flick в трее. Для полного завершения нажмите правой кнопкой на значок Flick в трее и выберите «Выйти из Flick».
 
 > [!NOTE]
 > Выпуски пока не подписаны издателем. Скачивайте пакеты из официального репозитория и при необходимости сверяйте их с `SHA256-Rust.txt` в Releases.
 
 ## Локальный перевод
 
-OCR и автономный перевод выполняются на устройстве. Для EN ↔ RU скачайте необязательный языковой пакет из таблицы выше и распакуйте папку `Offline` рядом с `Flick.exe`.
+При первом запуске нажмите **Скачать офлайн-перевод** или сделайте это позже в **Настройки → Офлайн-перевод**. Flick скачает с GitHub 241 МиБ, проверит SHA-256 и установит обе модели рядом с `Flick.exe`. В настройках можно проверить статус, открыть папку и скопировать путь. После установки перевод работает без интернета.
+
+Для компьютера без интернета скачайте **Portable + Offline** заранее и распакуйте архив целиком. Если у вас уже есть Flick, можно распаковать отдельный архив моделей рядом с `Flick.exe`.
 
 Для MSI это путь:
 
 ```text
-%LOCALAPPDATA%\Programs\Flick Rust\Offline\python.exe
+%LOCALAPPDATA%\Programs\Flick Rust\Offline
 ```
 
 - Для распознавания текста с экрана установите соответствующие языковые компоненты Windows OCR.
 - На вкладке «На устройстве» используется локальный пакет Python, CTranslate2 и SentencePiece.
 - На вкладке «Сервис» доступны LibreTranslate и локальная Ollama. Перед каждой отправкой текста Flick показывает адрес и запрашивает согласие.
+
+## Удаление
+
+Выйдите из Flick через трей. Откройте `Uninstall.exe` рядом с `Flick.exe` и подтвердите удаление. Настройки сохранятся. Удаление файлов языкового пакета подтверждается отдельно. Если у вас только EXE, скачайте [Uninstall.exe](https://github.com/SheraInf/Flick/releases/latest/download/Uninstall.exe) в ту же папку.
 
 ## Приватность и хранение данных
 

@@ -14,7 +14,7 @@ use std::{
 };
 use url::Url;
 
-fn pack() -> PathBuf {
+pub(crate) fn pack() -> PathBuf {
     std::env::current_exe()
         .unwrap()
         .parent()
@@ -28,10 +28,11 @@ fn direction(ru: bool) -> &'static str {
         "ru_en"
     }
 }
-fn installed(dir: &std::path::Path, ru: bool) -> bool {
+pub(crate) fn installed(dir: &std::path::Path, ru: bool) -> bool {
     let p = dir.join(direction(ru));
     dir.join("python.exe").is_file()
         && p.join("model/model.bin").is_file()
+        && p.join("model/shared_vocabulary.txt").is_file()
         && p.join("sentencepiece.model").is_file()
 }
 fn offline(

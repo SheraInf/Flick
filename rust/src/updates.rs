@@ -10,6 +10,8 @@ use std::{
     time::{Duration, Instant},
 };
 use tempfile::TempPath;
+mod offline;
+pub use offline::LanguagePack;
 use url::Url;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -83,18 +85,18 @@ fn parse(release: Release, installed: &str, msi: bool) -> Result<Option<Offer>> 
     }
     Ok(Some(Offer { version, file }))
 }
-fn agent() -> Result<ureq::Agent> {
+fn agent(seconds: u64) -> Result<ureq::Agent> {
     let tls = native_tls::TlsConnector::new().map_err(|_| Failure::Network)?;
     Ok(ureq::AgentBuilder::new()
         .redirects(0)
         .timeout_connect(Duration::from_secs(12))
-        .timeout(Duration::from_secs(120))
+        .timeout(Duration::from_secs(seconds))
         .user_agent(concat!("Flick/", env!("CARGO_PKG_VERSION")))
         .tls_connector(Arc::new(tls))
         .build())
 }
 fn latest(current: &str, msi: bool) -> Result<Option<Offer>> {
-    let response = agent()?
+    let response = agent(120)?
         .get(API)
         .set("Accept", "application/vnd.github+json")
         .call()
@@ -144,12 +146,9 @@ fn verify(file: &Asset, mut input: impl Read, mut output: impl Write) -> Result<
     }
     Ok(())
 }
-fn download(offer: Offer) -> Result<Package> {
-    let client = agent()?;
-    let mut response = client
-        .get(&offer.file.browser_download_url)
-        .call()
-        .map_err(|_| Failure::Network)?;
+fn get_file(url: &str, seconds: u64) -> Result<ureq::Response> {
+    let client = agent(seconds)?;
+    let mut response = client.get(url).call().map_err(|_| Failure::Network)?;
     if matches!(response.status(), 301 | 302 | 303 | 307 | 308) {
         let url = response
             .header("Location")
@@ -160,6 +159,10 @@ fn download(offer: Offer) -> Result<Package> {
     if response.status() != 200 {
         return Err(Failure::Network);
     }
+    Ok(response)
+}
+fn download(offer: Offer) -> Result<Package> {
+    let response = get_file(&offer.file.browser_download_url, 120)?;
     let ext = if offer.file.name == MSI {
         ".msi"
     } else {

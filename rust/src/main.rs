@@ -55,6 +55,7 @@ struct Flick {
     bound: Option<String>,
     ui: ui::Shell,
     updates: updates::Updates,
+    language_pack: updates::LanguagePack,
     actions: actions::Actions,
     capture: capture::Capture,
     translator: translate::Translator,
@@ -106,6 +107,7 @@ impl Flick {
             bound: None,
             ui,
             updates: Default::default(),
+            language_pack: Default::default(),
             actions: Default::default(),
             capture: Default::default(),
             translator: Default::default(),
@@ -236,6 +238,10 @@ impl Flick {
                 self.s.theme = "light".into();
                 self.s.en = true;
                 self.ui.page = 0;
+            } else if test.step == 9 {
+                self.s.en = false;
+                self.s.theme = "dark".into();
+                self.ui.welcome = 1;
             } else {
                 self.quit = true;
                 ctx.send_viewport_cmd(Cmd::Close);
@@ -274,6 +280,9 @@ impl eframe::App for Flick {
         self.events(ctx);
         if self.quit {
             return;
+        }
+        if let Some(message) = self.language_pack.poll(self.s.en) {
+            self.notify(message);
         }
         self.updates.tick(
             ctx,

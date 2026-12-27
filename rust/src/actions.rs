@@ -24,6 +24,10 @@ pub(crate) fn open_link(url: &url::Url) -> bool {
     native::launch("url", url.as_str())
 }
 
+pub(crate) fn open_folder(path: &std::path::Path) -> bool {
+    path.to_str().is_some_and(|p| native::launch("folder", p))
+}
+
 use crate::{icon, t, Event, Settings};
 use egui::{self, Button, RichText, Ui, ViewportCommand, ViewportId};
 use std::sync::mpsc::Sender;

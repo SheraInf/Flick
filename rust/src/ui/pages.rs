@@ -566,6 +566,53 @@ impl Flick {
             }
         }
         ui.separator();
+        section(ui, t(en, "Офлайн-перевод", "Offline translation"));
+        let pack = crate::translate::pack();
+        let status = match (
+            crate::translate::installed(&pack, true),
+            crate::translate::installed(&pack, false),
+        ) {
+            (true, true) => t(en, "EN ↔ RU · Установлен", "EN ↔ RU · Installed"),
+            (true, false) => t(en, "Только EN → RU", "EN → RU only"),
+            (false, true) => t(en, "Только RU → EN", "RU → EN only"),
+            _ => t(
+                en,
+                "Пакет не найден или неполный",
+                "Pack missing or incomplete",
+            ),
+        };
+        ui.weak(status);
+        let path = pack.display().to_string();
+        ui.add(egui::Label::new(&path).wrap().selectable(true));
+        ui.horizontal_wrapped(|ui| {
+            let exists = pack.is_dir();
+            let folder = if exists {
+                pack.as_path()
+            } else {
+                pack.parent().unwrap_or(&pack)
+            };
+            if ui
+                .button(if exists {
+                    t(en, "Открыть папку", "Open folder")
+                } else {
+                    t(en, "Открыть папку Flick", "Open Flick folder")
+                })
+                .on_hover_text(folder.display().to_string())
+                .clicked()
+                && !crate::actions::open_folder(folder)
+            {
+                self.notify(t(en, "Не удалось открыть папку", "Could not open folder"));
+            }
+            if ui.button(t(en, "Копировать путь", "Copy path")).clicked() {
+                self.notify(if crate::capture::copy_text(&path).is_ok() {
+                    t(en, "Путь скопирован", "Path copied")
+                } else {
+                    t(en, "Буфер обмена занят", "Clipboard busy")
+                });
+            }
+        });
+        self.language_pack.controls(ui, en, false);
+        ui.separator();
         section(ui, t(en, "Система", "System"));
         let before = self.ui.auto;
         toggle(
@@ -656,7 +703,7 @@ impl Flick {
     }
     pub(super) fn welcome(&mut self, ctx: &Context) {
         let en = self.s.en;
-        Modal::new(Id::new("welcome")).show(ctx,|ui|{
+        Modal::new(Id::new("welcome")).frame(egui::Frame::popup(&ctx.style()).inner_margin(20).corner_radius(16)).show(ctx,|ui|{
  ui.set_width(480.);ui.add_space(10.);
  ui.horizontal(|ui|{
  let size=if self.s.motion&&self.ui.welcome==1{let p=self.ui.transition.elapsed().as_secs_f32()*3.;if p<1.{ctx.request_repaint()}44.-10.*(1.-p.min(1.)).powi(3)}else{44.};
@@ -664,7 +711,8 @@ impl Flick {
  ui.with_layout(Layout::right_to_left(Align::Center),|ui|note(ui,&format!("{} / 4",self.ui.welcome)));
  });ui.add_space(16.);
  match self.ui.welcome{
- 1=>{section(ui,"One gesture. Infinite possibilities.");note(ui,t(en,"Удерживайте сочетание клавиш, ведите мышь к инструменту и отпустите клавиши.","Hold the shortcut, move toward a tool and release."));},
+ 1=>{section(ui,"One gesture. Infinite possibilities.");note(ui,t(en,"Удерживайте сочетание клавиш, ведите мышь к инструменту и отпустите клавиши.","Hold the shortcut, move toward a tool and release."));
+ ui.add_space(12.);self.language_pack.controls(ui,en,true);},
  2=>{section(ui,t(en,"Выберите сочетание клавиш","Choose a shortcut"));self.shortcut(ui);},
  3=>{section(ui,t(en,"Попробуйте выбрать сектор","Try selecting a sector"));if let Some(key)=&self.bound{ui.horizontal(|ui|keycaps(ui,key));}
  note(ui,t(en,"Учебный выбор не запускает инструмент. Для отмены оставьте курсор в центре.","This practice selection does not run a tool. Keep the pointer centered to cancel."));

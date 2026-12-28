@@ -210,6 +210,25 @@ fn sector(angle: f32, half: f32, offset: f32) -> Path {
 fn mix(a: Rgba, b: Rgba, f: f32) -> Rgba {
     std::array::from_fn(|i| (a[i] as f32 * (1. - f) + b[i] as f32 * f) as u8)
 }
+
+// Shade in wheel coordinates so the reflection stays aligned across all sectors.
+fn glass(top: Rgba, bottom: Rgba) -> Paint<'static> {
+    let color = |[r, g, b, a]: Rgba| Color::from_rgba8(r, g, b, a);
+    Paint {
+        shader: LinearGradient::new(
+            Point::from_xy(114., 20.),
+            Point::from_xy(246., 340.),
+            vec![
+                GradientStop::new(0., color(top)),
+                GradientStop::new(1., color(bottom)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    }
+}
 pub fn render(
     s: &Settings,
     ids: &[String],
@@ -233,23 +252,37 @@ pub fn render(
     let bg = if s.light {
         [252, 252, 255, 255]
     } else {
-        [34, 34, 39, 255]
+        [30, 29, 37, 255]
     };
     let rim = if s.light {
-        [0, 0, 20, 32]
+        [24, 20, 54, 42]
     } else {
-        [255, 255, 255, 24]
+        [255, 255, 255, 48]
     };
     let alpha = (s.opacity * 255 / 100) as u8;
     let accent = s.tone(s.accent);
     let shape = |p: &mut Pixmap, path: &Path, mut fill: Rgba, border: Rgba, opacity: f32| {
         fill[3] = (alpha as f32 * opacity) as _;
-        p.fill_path(path, &paint(fill), FillRule::Winding, tr, None);
+        let highlight = mix(
+            fill,
+            [255, 255, 255, fill[3]],
+            if s.light { 0.56 } else { 0.12 },
+        );
+        let shade = mix(
+            fill,
+            [12, 11, 19, fill[3]],
+            if s.light { 0.045 } else { 0.32 },
+        );
+        p.fill_path(path, &glass(highlight, shade), FillRule::Winding, tr, None);
+        let mut glint = border;
+        glint[3] = border[3].saturating_add((opacity * 38.) as u8);
+        let mut low = border;
+        low[3] = (border[3] as f32 * 0.57) as _;
         p.stroke_path(
             path,
-            &paint(border),
+            &glass(glint, low),
             &Stroke {
-                width: 0.9,
+                width: 1.,
                 ..Default::default()
             },
             tr,
@@ -272,17 +305,45 @@ pub fn render(
         shape(
             &mut p,
             &sector(a, half, 5. * h),
-            mix(bg, tone, 0.23 * h),
+            mix(bg, tone, if s.light { 0.13 * h } else { 0.24 * h }),
             border,
             fade,
         );
+        if h > 0. {
+            let mut marker = PathBuilder::new();
+            for j in 0..=12 {
+                let angle = a + (j as f32 - 6.) * 0.016 * h;
+                let x = 180. + a.sin() * 5. * h + angle.sin() * 155.;
+                let y = 180. - a.cos() * 5. * h - angle.cos() * 155.;
+                if j == 0 {
+                    marker.move_to(x, y)
+                } else {
+                    marker.line_to(x, y)
+                }
+            }
+            if let Some(path) = marker.finish() {
+                let mut color = tone;
+                color[3] = (255. * h * fade) as u8;
+                p.stroke_path(
+                    &path,
+                    &paint(color),
+                    &Stroke {
+                        width: 2.,
+                        line_cap: LineCap::Round,
+                        ..Default::default()
+                    },
+                    tr,
+                    None,
+                );
+            }
+        }
         let r = (111. + h * 5.) * scale;
         let x = mid + a.sin() * r;
         let y = mid - a.cos() * r;
         let mut ink = if s.tones.contains_key(id) || id.starts_with("flow-") {
             tone
         } else {
-            mix(fg, tone, h)
+            mix(fg, tone, 0.42 + h * 0.58)
         };
         ink[3] = (255. * fade) as _;
         draw_icon(
@@ -290,7 +351,7 @@ pub fn render(
             icon,
             x,
             y - if s.compact { 0. } else { 9. * scale },
-            (if s.compact { 25. } else { 21. } + h * 2.) * scale,
+            (if s.compact { 26. } else { 22. } + h * 2.) * scale,
             ink,
         );
         if !s.compact {
@@ -311,9 +372,9 @@ pub fn render(
         if s.light {
             [243, 243, 248, 255]
         } else {
-            [23, 23, 26, 255]
+            mix([22, 21, 29, 255], accent, 0.09)
         },
-        rim,
+        mix(rim, accent, 0.18),
         1.,
     );
     if let Some(id) = active.and_then(|i| ids.get(i)) {
@@ -348,6 +409,27 @@ pub fn render(
         }
     }
     out
+}
+#[test]
+fn glass_respects_opacity_and_fade() {
+    for light in [true, false] {
+        let mut s = Settings {
+            light,
+            ..Default::default()
+        };
+        let ids = s.slots("", false);
+        for opacity in [65, 88, 100] {
+            s.opacity = opacity;
+            let frame = render(&s, &ids, 360, Some(0), 1., 1.);
+            assert_eq!(frame[3], 0);
+            let alpha = frame[(44 * 360 + 180) * 4 + 3];
+            assert!(alpha.abs_diff((opacity * 255 / 100) as u8) <= 1);
+            assert!(frame
+                .chunks_exact(4)
+                .all(|p| p[..3].iter().all(|v| *v <= p[3])));
+        }
+        assert!(render(&s, &ids, 270, None, 0., 0.).iter().all(|v| *v == 0));
+    }
 }
 #[test]
 fn compass() {

@@ -79,7 +79,8 @@ Flick shows the decoded text first. Web links open only when you click **Open in
 - Choose 3–8 sectors, drag and drop tools, and customize icons and colors.
 - Use a nested More menu, custom hotkeys, and gestures with the secondary mouse side button (XButton2).
 - Assign profiles to EXE names, with separate menus for a graphics editor and browser, for example.
-- Choose dark, light, or system themes, and adjust opacity, size, and animation.
+- In **Appearance**, choose a dark, light, or system theme. **Acrylic** controls how much of the backdrop shows through the main window and floating panels. Set it to 0% for a solid background. **Opacity** adjusts the radial menu separately.
+- Select **Try at cursor** on the home screen to preview the menu on your desktop. Press **Esc** to cancel.
 - Use the interface in English or Russian.
 
 ### Flows: automation without scripting
@@ -150,7 +151,9 @@ On the first launch, compatible data from the previous version is imported from 
 
 Open Settings and select Check on GitHub. Automatic checks at startup and every six hours are disabled by default and can be enabled at any time.
 
-Flick verifies the downloaded package's size and SHA-256 checksum against GitHub's metadata. Save temporary snips and Shelf contents before installing an update. For the portable edition, choose Update and restart; for MSI, launch the installer. The Offline language pack does not need to be downloaded again.
+Flick verifies the downloaded package's size and SHA-256 checksum against GitHub's metadata. Save temporary snips and Shelf contents before installing an update. For the portable edition, choose **Update and restart**. For MSI, launch the installer.
+
+When updating from Portable 0.3.6 or later, Flick temporarily keeps the old executable beside the new one. After startup, the new version checks the old file's hash and removes that copy. If Windows cannot launch the replacement, Flick tries to restore the previous file. A backup may remain if startup stops before the window opens or another process keeps the file locked. Windows Installer handles removal for MSI upgrades. Your settings, Offline language pack and personal backups stay in place.
 
 ## Development
 

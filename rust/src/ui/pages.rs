@@ -110,7 +110,7 @@ impl Flick {
         let width = ui.available_width();
         let left = (width * 0.54).min(438.);
         ui.horizontal_top(|ui| {
-            let preview_height = if appearance { 405. } else { 364. };
+            let preview_height = if appearance { 404. } else { 348. };
             ui.allocate_ui_with_layout(
                 vec2(left, preview_height),
                 Layout::top_down(Align::Center),
@@ -241,14 +241,14 @@ impl Flick {
             });
         });
         if !appearance {
-            ui.add_space(10.);
+            ui.add_space(4.);
             ui.separator();
             let columns = (width / 141.).floor().max(1.) as usize;
             let tile = (width / columns as f32 - 7.).floor();
             Grid::new("tool-tray")
                 .num_columns(columns)
                 .min_col_width(tile)
-                .spacing([6., 6.])
+                .spacing([6., 4.])
                 .show(ui, |ui| {
                     for (i, id) in self.s.ids().into_iter().enumerate() {
                         if i > 0 && i % columns == 0 {
@@ -258,8 +258,8 @@ impl Flick {
                         let c = ui.visuals().text_color();
                         ui.dnd_drag_source(ui.id().with(("from", &id)), id.clone(), |ui| {
                             Frame::new()
-                                .fill(ui.visuals().window_fill)
-                                .inner_margin(Margin::symmetric(9, 3))
+                                .fill(ui.visuals().widgets.inactive.weak_bg_fill)
+                                .inner_margin(Margin::symmetric(8, 3))
                                 .corner_radius(8.)
                                 .show(ui, |ui| {
                                     ui.set_width(tile - 18.);
@@ -291,9 +291,12 @@ impl Flick {
             };
             ui.horizontal(|ui| {
                 let c = tone(&self.s, color.unwrap_or(self.s.accent));
-                icon(ui, glyph, 22., c);
-                ui.add_space(5.);
+                let (badge, _) = ui.allocate_exact_size(Vec2::splat(36.), Sense::hover());
+                ui.painter().rect_filled(badge, 10., c.gamma_multiply(0.11));
+                wheel::ui_icon(ui, glyph, badge.shrink(8.), c);
+                ui.add_space(4.);
                 ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.;
                     ui.label(RichText::new(title).font(font(15.)));
                     note(ui, hint);
                 });

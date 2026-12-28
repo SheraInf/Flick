@@ -37,7 +37,6 @@ pub fn detach() {
 }
 pub fn backdrop(frame: &eframe::Frame, light: bool, enabled: bool) -> bool {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use windows_sys::Win32::Graphics::Dwm::*;
     let Ok(handle) = frame.window_handle() else {
         return false;
     };
@@ -45,13 +44,49 @@ pub fn backdrop(frame: &eframe::Frame, light: bool, enabled: bool) -> bool {
         return false;
     };
     MAIN.store(window.hwnd.get(), Ordering::Relaxed);
+    material(window.hwnd.get() as HWND, light, enabled)
+}
+
+pub fn panel_backdrop(title: &str, light: bool, enabled: bool) -> bool {
+    // eframe provides a raw handle only for the main window. Secondary
+    // windows have unique titles. Never apply attributes outside our UI thread.
+    let title = wide(title);
+    let hwnd = unsafe { FindWindowW(null(), title.as_ptr()) };
+    if hwnd.is_null()
+        || hwnd as isize == MAIN.load(Ordering::Relaxed)
+        || unsafe { GetWindowThreadProcessId(hwnd, null_mut()) != GetCurrentThreadId() }
+    {
+        return false;
+    }
+    // On WGL, glutin can drop the transparent flag on secondary windows.
+    // Explicitly enable alpha composition before applying the system backdrop.
+    if enabled {
+        use windows_sys::Win32::Graphics::Dwm::*;
+        unsafe {
+            let region = CreateRectRgn(0, 0, 0, 0);
+            if region.is_null() {
+                return false;
+            }
+            let options = DWM_BLURBEHIND {
+                dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
+                fEnable: 1,
+                hRgnBlur: region,
+                fTransitionOnMaximized: 0,
+            };
+            let result = DwmEnableBlurBehindWindow(hwnd, &options);
+            DeleteObject(region);
+            if result < 0 {
+                return false;
+            }
+        }
+    }
+    material(hwnd, light, enabled)
+}
+
+fn material(hwnd: HWND, light: bool, enabled: bool) -> bool {
+    use windows_sys::Win32::Graphics::Dwm::*;
     let set = |key: i32, v: i32| unsafe {
-        DwmSetWindowAttribute(
-            window.hwnd.get() as HWND,
-            key as u32,
-            (&v as *const i32).cast(),
-            4,
-        ) >= 0
+        DwmSetWindowAttribute(hwnd, key as u32, (&v as *const i32).cast(), 4) >= 0
     };
     set(DWMWA_USE_IMMERSIVE_DARK_MODE, (!light) as i32);
     set(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);

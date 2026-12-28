@@ -264,7 +264,9 @@ impl eframe::App for Flick {
         [0.; 4]
     }
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        if !self.started || self.s.blur != self.saved.blur {
+        let first = !self.started;
+        if !self.started {
+            ui::set_glass(ctx, self.s.blur);
             self.acrylic = os::backdrop(frame, self.s.light, self.s.blur != 0);
         }
         if self.quit {
@@ -351,6 +353,11 @@ impl eframe::App for Flick {
                 || self.s.speed != self.saved.speed
             {
                 ui::theme(ctx, &mut self.s);
+            }
+            if self.s.blur != self.saved.blur {
+                ui::set_glass(ctx, self.s.blur);
+            }
+            if self.s.light != self.saved.light || (self.s.blur == 0) != (self.saved.blur == 0) {
                 self.acrylic = os::backdrop(frame, self.s.light, self.s.blur != 0);
             }
             self.native.sync(self.s.native());
@@ -388,6 +395,9 @@ impl eframe::App for Flick {
         }
         if !self.hidden {
             self.check_ui(ctx)
+        }
+        if first && self.check.is_none() {
+            updates::finish_update();
         }
     }
 }

@@ -1,6 +1,8 @@
 use crate::{icon, model::*, os, t, wheel, Event, Flick, Settings};
 use egui::*;
 use std::time::Instant;
+mod glass;
+pub(crate) use glass::{panel_frame, set_glass};
 mod pages;
 use egui::emath::GuiRounding;
 pub struct Shell {
@@ -59,6 +61,12 @@ pub fn fonts(ctx: &Context) {
     for (name, bold) in [("Segoe", false), ("Semibold", true)] {
         let bytes = wheel::font_file(bold);
         if bytes.is_empty() {
+            if bold {
+                defs.families.insert(
+                    FontFamily::Name(name.into()),
+                    defs.families[&FontFamily::Proportional].clone(),
+                );
+            }
             continue;
         }
         defs.font_data
@@ -100,7 +108,16 @@ pub fn theme(ctx: &Context, s: &mut Settings) {
     v.window_fill = c(0x171719, 0xffffff);
     v.extreme_bg_color = c(0x212124, 0xe9e9ef);
     v.faint_bg_color = c(0x18181b, 0xe4e5eb);
-    v.window_stroke = Stroke::new(1_f32, c(0x2a2a2e, 0xdedfe6));
+    v.window_stroke = Stroke::new(
+        1_f32,
+        if light {
+            Color32::from_black_alpha(32)
+        } else {
+            Color32::WHITE.gamma_multiply(0.105)
+        },
+    );
+    v.window_corner_radius = CornerRadius::same(14);
+    v.menu_corner_radius = CornerRadius::same(12);
     v.selection.bg_fill = accent.gamma_multiply(0.32);
     v.selection.stroke = Stroke::new(1_f32, accent);
     v.hyperlink_color = accent;
@@ -111,13 +128,17 @@ pub fn theme(ctx: &Context, s: &mut Settings) {
         &mut v.widgets.active,
         &mut v.widgets.open,
     ] {
-        w.corner_radius = CornerRadius::same(8);
+        w.corner_radius = CornerRadius::same(10);
         w.bg_stroke = v.window_stroke;
         w.fg_stroke = Stroke::new(1.3_f32, c(0xf5f5f7, 0x242427));
         w.expansion = 0.;
     }
     v.widgets.noninteractive.bg_stroke = v.window_stroke;
-    v.widgets.inactive.weak_bg_fill = c(0x242427, 0xe8e9ef);
+    v.widgets.inactive.weak_bg_fill = if light {
+        Color32::from_black_alpha(13)
+    } else {
+        Color32::WHITE.gamma_multiply(0.065)
+    };
     v.widgets.inactive.bg_fill = c(0x353539, 0xd4d5dc);
     v.widgets.hovered.weak_bg_fill = c(0x303035, 0xdcdee6);
     v.widgets.hovered.bg_fill = v.widgets.hovered.weak_bg_fill;
@@ -126,9 +147,9 @@ pub fn theme(ctx: &Context, s: &mut Settings) {
     v.widgets.active.weak_bg_fill = v.selection.bg_fill;
     ctx.set_visuals(v);
     ctx.style_mut(|style| {
-        style.spacing.item_spacing = vec2(9., 9.);
-        style.spacing.button_padding = vec2(13., 7.);
-        style.spacing.interact_size.y = 30.;
+        style.spacing.item_spacing = vec2(8., 8.);
+        style.spacing.button_padding = vec2(12., 8.);
+        style.spacing.interact_size.y = 32.;
         style.spacing.combo_height = 330.;
         style.animation_time = if s.motion { 0.13 / s.speed } else { 0. };
         style
@@ -143,11 +164,11 @@ pub fn theme(ctx: &Context, s: &mut Settings) {
             .insert(TextStyle::Small, FontId::proportional(12.5));
     });
 }
-fn muted(ui: &Ui) -> Color32 {
+pub(crate) fn muted(ui: &Ui) -> Color32 {
     rgb(if ui.visuals().dark_mode {
-        0x9b9ba3
+        0xb6b5c0
     } else {
-        0x60616d
+        0x515161
     })
 }
 fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
@@ -161,7 +182,13 @@ fn action(ui: &mut Ui, r: Rect, id: &str, glyph: &str, text: &str, selected: boo
     let resp = ui
         .interact(r, ui.id().with(id), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand);
-    resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, text));
+    resp.widget_info(|| {
+        WidgetInfo::labeled(
+            WidgetType::Button,
+            true,
+            if text.is_empty() { id } else { text },
+        )
+    });
     let v = ui.visuals();
     let active = selected || resp.hovered() || resp.has_focus();
     if active {
@@ -169,13 +196,23 @@ fn action(ui: &mut Ui, r: Rect, id: &str, glyph: &str, text: &str, selected: boo
             r,
             9.,
             if selected {
-                v.widgets.inactive.weak_bg_fill
+                v.selection.stroke.color.gamma_multiply(0.16)
             } else {
-                v.widgets.hovered.weak_bg_fill
+                v.widgets.inactive.weak_bg_fill
             },
         );
     }
-    let fg = if active { v.text_color() } else { muted(ui) };
+    if resp.has_focus() {
+        ui.painter()
+            .rect_stroke(r, 10., v.selection.stroke, StrokeKind::Inside);
+    }
+    let fg = if selected {
+        v.selection.stroke.color
+    } else if active {
+        v.text_color()
+    } else {
+        muted(ui)
+    };
     let cx = if text.is_empty() {
         r.center().x
     } else {
@@ -211,15 +248,30 @@ fn keycaps(ui: &mut Ui, key: &str) {
         if i != 0 {
             ui.colored_label(muted(ui), "+");
         }
-        Frame::new()
-            .fill(ui.visuals().widgets.inactive.weak_bg_fill)
-            .corner_radius(6.)
-            .inner_margin(Margin::symmetric(9, 3))
-            .show(ui, |ui| {
-                ui.spacing_mut().interact_size.y = 20.;
-                ui.label(RichText::new(k).font(font(13.)));
-            });
+        keycap(ui, k);
     }
+}
+pub(crate) fn keycap(ui: &mut Ui, k: &str) {
+    let text = ui.painter().layout_no_wrap(
+        k.into(),
+        FontId::proportional(13.),
+        ui.visuals().text_color(),
+    );
+    let (rect, response) =
+        ui.allocate_exact_size(vec2((text.size().x + 16.).max(28.), 28.), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, k));
+    ui.painter().rect(
+        rect,
+        7.,
+        ui.visuals().widgets.inactive.weak_bg_fill,
+        ui.visuals().window_stroke,
+        StrokeKind::Inside,
+    );
+    ui.painter().galley(
+        rect.center() - text.size() / 2.,
+        text,
+        ui.visuals().text_color(),
+    );
 }
 impl Flick {
     fn run_tool(&self, id: &str) {
@@ -227,29 +279,19 @@ impl Flick {
     }
     pub fn draw(&mut self, ctx: &Context) {
         let en = self.s.en;
-        let side = 215.;
-        let head = 57.;
+        let side = 216.;
+        let head = 64.;
         CentralPanel::default().frame(Frame::new()).show(ctx, |ui| {
             let bounds = ui.max_rect();
             let w = bounds.width();
             let h = bounds.height();
-            let surface = ui.visuals().window_fill;
             let line = ui.visuals().window_stroke;
             let fg = ui.visuals().text_color();
             let accent = tone(&self.s, self.s.accent);
+            glass::shell(ui, side, head, self.acrylic, self.s.blur, self.ui.page == 0);
+            wheel::ui_icon(ui, "F", rect(20., 20., 36., 36.), accent);
             ui.painter()
-                .rect_filled(rect(side, 0., w - side, h), 0., ui.visuals().panel_fill);
-            let alpha = if self.acrylic {
-                1. - self.s.blur as f32 * 0.0035
-            } else {
-                1.
-            };
-            ui.painter()
-                .rect_filled(rect(0., 0., side, h), 0., surface.gamma_multiply(alpha));
-            ui.painter().vline(side, 0.0..=h, line);
-            wheel::ui_icon(ui, "F", rect(23., 21., 34., 34.), accent);
-            ui.painter()
-                .text(pos2(59., 37.), Align2::LEFT_CENTER, "Flick", font(24.), fg);
+                .text(pos2(60., 36.), Align2::LEFT_CENTER, "Flick", font(24.), fg);
             let title = rect(0., 0., w - 135., head);
             let drag = ui.interact(title, ui.id().with("move"), Sense::click_and_drag());
             let max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
@@ -281,7 +323,7 @@ impl Flick {
             {
                 if action(
                     ui,
-                    rect(w - 132. + i as f32 * 42., 10., 38., 36.),
+                    rect(w - 144. + i as f32 * 44., 18., 40., 36.),
                     tip,
                     glyph,
                     "",
@@ -293,14 +335,19 @@ impl Flick {
                     ctx.send_viewport_cmd(cmd)
                 }
             }
-            let search = rect(14., 78., side - 28., 36.);
-            ui.painter()
-                .rect_filled(search, 9., ui.visuals().extreme_bg_color);
+            let search = rect(12., 76., side - 24., 40.);
+            ui.painter().rect(
+                search,
+                12.,
+                ui.visuals().widgets.inactive.weak_bg_fill,
+                line,
+                StrokeKind::Inside,
+            );
             let clicked = action(
                 ui,
                 search,
                 "find-command",
-                "command",
+                "search",
                 t(en, "Поиск", "Search"),
                 false,
             )
@@ -311,18 +358,12 @@ impl Flick {
                 self.run_tool("commands");
                 ctx.request_repaint();
             }
-            ui.painter().text(
-                pos2(search.right() - 11., search.center().y),
-                Align2::RIGHT_CENTER,
-                "Ctrl+K",
-                FontId::proportional(12.),
-                muted(ui),
-            );
+            glass::shortcut(ui, search.right() - 8., search.center().y, "Ctrl+K");
             for (i, (g, ru, eng)) in NAV.iter().copied().enumerate() {
-                let y = 128. + i as f32 * 42. + if i >= 6 { 35. } else { 0. };
+                let y = 136. + i as f32 * 40. + if i >= 6 { 28. } else { 0. };
                 if action(
                     ui,
-                    rect(14., y, side - 28., 37.),
+                    rect(12., y, side - 24., 36.),
                     g,
                     g,
                     t(en, ru, eng),
@@ -333,7 +374,7 @@ impl Flick {
                     self.ui.page = i;
                 }
             }
-            ui.painter().hline(26.0..=side - 26., 395., line);
+            ui.painter().hline(24.0..=side - 24., 388., line);
             let paused = self.s.paused;
             let status = if paused {
                 t(en, "На паузе", "Paused")
@@ -344,12 +385,19 @@ impl Flick {
             };
             let toggle = ui
                 .interact(
-                    rect(19., h - 54., side - 38., 41.),
+                    rect(12., h - 64., side - 24., 48.),
                     ui.id().with("pause"),
                     Sense::click(),
                 )
                 .on_hover_cursor(CursorIcon::PointingHand);
             toggle.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, status));
+            ui.painter().rect(
+                toggle.rect,
+                12.,
+                ui.visuals().widgets.inactive.weak_bg_fill,
+                line,
+                StrokeKind::Inside,
+            );
             if toggle.hovered() || toggle.has_focus() {
                 ui.painter().rect_filled(
                     toggle.rect,
@@ -361,7 +409,7 @@ impl Flick {
                 self.s.paused = !paused
             }
             ui.painter().circle_filled(
-                pos2(46., h - 34.),
+                pos2(34., h - 40.),
                 4.,
                 if paused || self.bound.is_none() {
                     rgb(0xffb980)
@@ -370,29 +418,33 @@ impl Flick {
                 },
             );
             ui.painter().text(
-                pos2(60., h - 35.),
+                pos2(52., h - 41.),
                 Align2::LEFT_CENTER,
                 status,
-                FontId::proportional(13.),
+                font(14.),
                 fg,
             );
             wheel::ui_icon(
                 ui,
-                if paused { "play" } else { "pause" },
-                rect(157., h - 41., 14., 14.),
+                if paused {
+                    "circle-play"
+                } else {
+                    "circle-pause"
+                },
+                rect(side - 48., h - 50., 20., 20.),
                 muted(ui),
             );
             let (_, ru, eng) = NAV[self.ui.page];
             ui.painter().text(
-                pos2(side + 29., 27.),
+                pos2(side + 28., 35.),
                 Align2::LEFT_CENTER,
                 t(en, ru, eng),
-                font(17.),
+                font(18.),
                 fg,
             );
             if self.save_error {
                 ui.painter().text(
-                    pos2(w - 150., 28.),
+                    pos2(w - 156., 36.),
                     Align2::RIGHT_CENTER,
                     t(
                         en,
@@ -405,14 +457,13 @@ impl Flick {
             }
             if !self.save_error && self.ui.page != 7 {
                 if let Some(version) = self.updates.available() {
-                    let r = rect(w - 332., 10., 190., 36.);
+                    let r = rect(w - 344., 18., 190., 36.);
                     let label = format!("{} {version}", t(en, "Обновить до", "Update to"));
                     if action(ui, r, "update-available", "refresh-cw", &label, true).clicked() {
                         self.ui.page = 7
                     }
                 }
             }
-            ui.painter().hline(side..=w, head, line);
             if self.ui.page != self.ui.previous {
                 self.ui.previous = self.ui.page;
                 self.ui.transition = Instant::now();
@@ -425,7 +476,12 @@ impl Flick {
             } else {
                 0.
             };
-            let body = rect(side + 1., head + 1. + dy, w - side - 1., h - head - 1. - dy);
+            let body = rect(
+                side + 1.,
+                head + 1. + dy,
+                w - side - 10.,
+                h - head - 10. - dy,
+            );
             if self.ui.page == 0 {
                 self.home(ui, body)
             } else {
@@ -473,62 +529,125 @@ impl Flick {
     }
     fn home(&mut self, ui: &mut Ui, r: Rect) {
         let en = self.s.en;
-        let foot = r.bottom() - 74.;
-        let dots = if self.s.light {
-            rgb(0xdedfe5)
-        } else {
-            rgb(0x202024)
-        };
-        for y in (r.top() as i32 + 11..foot as i32).step_by(22) {
-            for x in (r.left() as i32 + 11..r.right() as i32).step_by(22) {
-                ui.painter().circle_filled(pos2(x as _, y as _), 0.85, dots);
-            }
-        }
-        child(ui, rect(r.left() + 27., r.top() + 12., 270., 38.), |ui| {
-            ui.horizontal(|ui| self.profile_picker(ui));
+        let foot = r.bottom() - 72.;
+        let stage = Rect::from_min_max(r.min, pos2(r.right(), foot));
+        let size = (stage.height() - 92.).min(524.).min(stage.width() - 44.);
+        let wheel = Rect::from_center_size(stage.center() + vec2(0., 4.), Vec2::splat(size));
+        glass::stage(ui, stage, wheel);
+        let left = r.left() + 24.;
+        let right = r.right() - 24.;
+        child(ui, rect(left, r.top() + 16., 236., 36.), |ui| {
+            ui.horizontal_centered(|ui| self.profile_picker(ui));
         });
-        let side = (foot - r.top() - 88.).min(500.).min(r.width() - 24.);
-        let wheel =
-            Rect::from_center_size(pos2(r.center().x, (r.top() + foot) / 2.), Vec2::splat(side));
+        let try_width = if en { 144. } else { 196. };
+        let try_rect = rect(right - try_width, r.top() + 16., try_width, 36.);
+        ui.painter().rect(
+            try_rect,
+            10.,
+            ui.visuals().widgets.inactive.weak_bg_fill,
+            ui.visuals().window_stroke,
+            StrokeKind::Inside,
+        );
+        if action(
+            ui,
+            try_rect,
+            "test-wheel",
+            "mouse-pointer-click",
+            t(en, "Проверить у курсора", "Try at cursor"),
+            false,
+        )
+        .clicked()
+        {
+            self.native.preview(false);
+        }
         self.preview(ui, wheel, false);
-        ui.painter().text(
-            pos2(r.center().x, foot - 34.),
-            Align2::CENTER_CENTER,
+        let slots = self.s.slots("", false);
+        let caption = if let Some(id) = self.ui.hover.and_then(|i| slots.get(i)) {
+            self.s.tool(id).2
+        } else {
             t(
                 en,
-                "Нажмите на сектор для запуска или перетащите его",
-                "Click a sector to run or drag it to swap",
-            ),
-            FontId::proportional(13.),
+                "Нажмите для запуска или перетащите сектор",
+                "Click to launch or drag a sector to move it",
+            )
+        };
+        ui.painter().text(
+            pos2(r.center().x, foot - 28.),
+            Align2::CENTER_CENTER,
+            caption,
+            FontId::proportional(14.),
             muted(ui),
         );
-        let bar = rect(r.left(), foot, r.width(), 74.);
-        ui.painter().rect_filled(bar, 0., ui.visuals().window_fill);
-        child(ui, bar.shrink2(vec2(28., 15.)), |ui| {
-            ui.horizontal_centered(|ui| {
-                if let Some(key) = &self.bound {
-                    keycaps(ui, key);
-                    ui.add_space(5.);
-                    ui.label(
-                        RichText::new(t(en, "Удерживайте для вызова", "Hold to open"))
-                            .color(muted(ui))
-                            .size(13.),
-                    );
-                } else if self.s.paused {
-                    ui.label(t(en, "Вызов меню приостановлен", "Menu paused"));
-                } else if ui
-                    .button(t(en, "Назначить сочетание", "Set shortcut"))
-                    .clicked()
-                {
-                    self.ui.page = 7;
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button(t(en, "Настроить меню", "Edit menu")).clicked() {
-                        self.ui.page = 1;
+        ui.painter()
+            .hline(r.left()..=r.right(), foot, ui.visuals().window_stroke);
+        let edit = rect(right - 168., foot + 16., 168., 40.);
+        let accent = ui.visuals().selection.stroke.color;
+        let label = t(en, "Настроить меню", "Edit menu");
+        let button = ui
+            .interact(edit, ui.id().with("edit-menu"), Sense::click())
+            .on_hover_cursor(CursorIcon::PointingHand);
+        button.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
+        let ink = if self.s.light {
+            Color32::WHITE
+        } else {
+            rgb(0x191622)
+        };
+        let fill = if button.hovered() {
+            accent.lerp_to_gamma(ink, 0.09)
+        } else {
+            accent
+        };
+        ui.painter().rect_filled(edit, 12., fill);
+        if button.has_focus() {
+            ui.painter().rect_stroke(
+                edit.expand(3.),
+                14.,
+                ui.visuals().selection.stroke,
+                StrokeKind::Outside,
+            );
+        }
+        let text = ui.painter().layout_no_wrap(label.into(), font(14.), ink);
+        let x = edit.center().x - (26. + text.size().x) * 0.5;
+        wheel::ui_icon(
+            ui,
+            "sliders-horizontal",
+            rect(x, edit.center().y - 9., 18., 18.),
+            ink,
+        );
+        ui.painter().galley(
+            pos2(x + 26., edit.center().y - text.size().y / 2.),
+            text,
+            ink,
+        );
+        if button.clicked() {
+            self.ui.page = 1
+        }
+        child(
+            ui,
+            rect(left, foot + 16., edit.left() - left - 12., 40.),
+            |ui| {
+                ui.horizontal_centered(|ui| {
+                    if self.s.paused {
+                        ui.label(t(en, "Вызов меню приостановлен", "Menu paused"));
+                    } else if let Some(key) = &self.bound {
+                        ui.spacing_mut().item_spacing.x = 6.;
+                        keycaps(ui, key);
+                        if ui.available_width() > 148. {
+                            ui.add_space(6.);
+                            ui.colored_label(
+                                muted(ui),
+                                t(en, "Удержите для вызова", "Hold to open"),
+                            );
+                        }
+                    } else if ui
+                        .button(t(en, "Назначить сочетание", "Set shortcut"))
+                        .clicked()
+                    {
+                        self.ui.page = 7;
                     }
                 });
-            });
-        });
+            },
+        );
     }
     fn preview(&mut self, ui: &mut Ui, r: Rect, edit: bool) {
         let ids = self.s.slots("", false);

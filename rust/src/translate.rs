@@ -340,12 +340,14 @@ impl Translator {
                 Err(mpsc::TryRecvError::Empty) => {}
             }
         }
+        let caption = if self.grab {
+            t(en, "Текст · Flick", "Text · Flick")
+        } else {
+            t(en, "Перевод · Flick", "Translate · Flick")
+        };
         let mut view = ViewportBuilder::default()
-            .with_title(if self.grab {
-                t(en, "Текст · Flick", "Text · Flick")
-            } else {
-                t(en, "Перевод · Flick", "Translate · Flick")
-            })
+            .with_title(caption)
+            .with_transparent(true)
             .with_inner_size([458., if self.grab { 254. } else { 510. }])
             .with_min_inner_size([365., 214.])
             .with_active(!self.grab)
@@ -365,7 +367,7 @@ impl Translator {
                 return;
             }
             egui::CentralPanel::default()
-                .frame(egui::Frame::central_panel(&ctx.style()).inner_margin(16))
+                .frame(crate::ui::panel_frame(ctx, caption).inner_margin(16))
                 .show(ctx, |ui| {
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         if !self.grab {

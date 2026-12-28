@@ -155,9 +155,9 @@ impl Commands {
         let close = panel(
             ctx,
             "commands",
-            "command",
+            "search",
             t(s.en, "Поиск команд", "Find a command"),
-            [530., 484.],
+            [530., 492.],
             s.en,
             |ui| {
                 if ui.input(|i| i.viewport().close_requested() || i.key_pressed(Key::Escape)) {
@@ -237,18 +237,18 @@ impl Commands {
         }
         let mut run = enter.then(|| rows[self.selected].id.to_owned());
         let mut favorite = pin.then(|| rows[self.selected].id.to_owned());
-        let height = (ui.available_height() - 38.).max(55.);
+        let height = (ui.available_height() - 48.).max(55.);
         let accent = ui.visuals().selection.stroke.color;
         egui::ScrollArea::vertical()
             .id_salt("results")
             .max_height(height)
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 3.;
+                ui.spacing_mut().item_spacing.y = 4.;
                 for (i, row) in rows.iter().enumerate() {
                     let saved = s.favorite(row.id);
                     let (area, _) = ui
-                        .allocate_exact_size(egui::vec2(ui.available_width(), 49.), Sense::hover());
+                        .allocate_exact_size(egui::vec2(ui.available_width(), 48.), Sense::hover());
                     let mut button = area;
                     button.max.x -= 42.;
                     let response = ui
@@ -276,6 +276,16 @@ impl Commands {
                             },
                         );
                     }
+                    if selected {
+                        painter.rect_filled(
+                            egui::Rect::from_center_size(
+                                egui::pos2(area.left() + 2., area.center().y),
+                                egui::vec2(3., 20.),
+                            ),
+                            2.,
+                            accent,
+                        );
+                    }
                     let center = area.center();
                     let icon_at = |x| {
                         egui::Rect::from_center_size(
@@ -298,7 +308,7 @@ impl Commands {
                         .with_clip_rect(ui.clip_rect().intersect(button));
                     for (label, y, size, color) in [
                         (row.title, -10., 15., ui.visuals().text_color()),
-                        (row.hint, 10., 12.5, ui.visuals().weak_text_color()),
+                        (row.hint, 10., 13., crate::ui::muted(ui)),
                     ] {
                         text.text(
                             egui::pos2(area.left() + 43., center.y + y),
@@ -352,11 +362,21 @@ impl Commands {
             });
         ui.separator();
         ui.horizontal_wrapped(|ui| {
-            ui.weak(t(
-                en,
-                "↑ ↓  Выбор     Enter  Запуск     Ctrl+P  Избранное     Esc  Закрыть",
-                "↑ ↓  Select     Enter  Run     Ctrl+P  Favorite     Esc  Close",
-            ));
+            ui.spacing_mut().item_spacing.x = 6.;
+            for (key, ru, eng) in [
+                ("↑ ↓", "Выбор", "Select"),
+                ("Enter", "Запуск", "Run"),
+                ("Ctrl+P", "Избранное", "Favorite"),
+                ("Esc", "Закрыть", "Close"),
+            ] {
+                crate::ui::keycap(ui, key);
+                ui.label(
+                    egui::RichText::new(t(en, ru, eng))
+                        .size(13.)
+                        .color(crate::ui::muted(ui)),
+                );
+                ui.add_space(4.);
+            }
         });
         (run, favorite)
     }

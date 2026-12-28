@@ -164,8 +164,10 @@ pub(crate) fn panel(
     en: bool,
     mut body: impl FnMut(&mut Ui) -> bool,
 ) -> bool {
+    let caption = format!("Flick · {title}");
     let viewport = egui::ViewportBuilder::default()
-        .with_title(format!("Flick · {title}"))
+        .with_title(&caption)
+        .with_transparent(true)
         .with_inner_size(size)
         .with_always_on_top()
         .with_active(true)
@@ -176,11 +178,7 @@ pub(crate) fn panel(
         let mut close =
             ctx.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape));
         egui::CentralPanel::default()
-            .frame(
-                egui::Frame::central_panel(&ctx.style())
-                    .inner_margin(14)
-                    .stroke(ctx.style().visuals.window_stroke),
-            )
+            .frame(crate::ui::panel_frame(ctx, &caption).inner_margin(14))
             .show(ctx, |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(8., 8.);
                 ui.spacing_mut().button_padding = egui::vec2(12., 7.);

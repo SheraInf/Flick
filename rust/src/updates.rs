@@ -11,7 +11,9 @@ use std::{
 };
 use tempfile::TempPath;
 mod offline;
+mod portable;
 pub use offline::LanguagePack;
+pub use portable::finish_update;
 use url::Url;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -189,8 +191,8 @@ impl Package {
             .share_mode(1)
             .open(&self.path)
             .map_err(|_| Failure::Disk)?;
-        verify(&self.offer.file, &guard, std::io::sink())?;
         if self.offer.file.name == MSI {
+            verify(&self.offer.file, &guard, std::io::sink())?;
             let installer =
                 std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or(Failure::Install)?)
                     .join("System32/msiexec.exe");
@@ -203,27 +205,15 @@ impl Package {
             drop(guard);
             let _ = self.path.keep();
         } else {
-            let exe = std::env::current_exe().map_err(|_| Failure::Install)?;
-            let folder = exe.parent().ok_or(Failure::Disk)?;
-            let backup = tempfile::Builder::new()
-                .prefix(".flick-backup-")
-                .tempdir_in(folder)
-                .map_err(|_| Failure::Disk)?;
-            let old = backup.path().join("Flick.exe");
-            std::fs::copy(&exe, &old).map_err(|_| Failure::Disk)?;
-            if self_replace::self_replace(&self.path).is_err() {
-                if !exe.exists() && std::fs::rename(&old, &exe).is_err() {
-                    let _ = backup.keep();
-                }
-                return Err(Failure::Install);
-            }
-            drop(guard);
-            if Command::new(&exe).arg("--after-update").spawn().is_err() {
-                if std::fs::rename(&old, &exe).is_err() {
-                    let _ = backup.keep();
-                }
-                return Err(Failure::Install);
-            }
+            let exe = std::env::current_exe()
+                .and_then(|p| p.canonicalize())
+                .map_err(|_| Failure::Install)?;
+            portable::replace(&exe, &guard, &self.offer.file, |digest| {
+                Command::new(&exe)
+                    .args(["--after-update", digest])
+                    .spawn()
+                    .map(|_| ())
+            })?;
         }
         Ok(())
     }

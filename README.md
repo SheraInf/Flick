@@ -56,6 +56,14 @@ The screenshots use a custom shortcut. The default is <kbd>Alt</kbd> + <kbd>Spac
 | **Quick Actions** | Opens apps, folders, and websites; controls windows and media playback. |
 | **Flows** | Combines tools into customizable sequences of actions. |
 
+### Command search and favorites
+
+Press **Ctrl+K** in the main Flick window or choose **Find a command** from the tray. To open search over other apps, drag **Search** onto a sector in **Radial menu**.
+
+Search for a tool or one of your flows in English or Russian. Flick also checks the other keyboard layout. For example, `еуче` finds **Text**. To translate without a screen capture, look for **Translate text**.
+
+Use **↑ ↓** to select a command and **Enter** to run it. Click the pin or press **Ctrl+P** to toggle a favorite. Favorites appear first when the search box is empty. **Esc** closes search. Flick saves favorites locally and keeps no search history.
+
 ### QR codes
 
 Open **Tools → QR codes**. Scanning and creating codes both work offline.

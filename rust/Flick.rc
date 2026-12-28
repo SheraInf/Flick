@@ -1,8 +1,8 @@
 1 ICON "../src/Assets/Flick.ico"
 1 24 "../src/app.manifest"
 1 VERSIONINFO
-FILEVERSION 0,3,4,0
-PRODUCTVERSION 0,3,4,0
+FILEVERSION 0,3,5,0
+PRODUCTVERSION 0,3,5,0
 FILETYPE 1
 BEGIN
 BLOCK "StringFileInfo"
@@ -11,8 +11,8 @@ BEGIN
  BEGIN
  VALUE "FileDescription", "Flick"
  VALUE "ProductName", "Flick"
- VALUE "FileVersion", "0.3.4"
- VALUE "ProductVersion", "0.3.4"
+ VALUE "FileVersion", "0.3.5"
+ VALUE "ProductVersion", "0.3.5"
  END
 END
 BLOCK "VarFileInfo"

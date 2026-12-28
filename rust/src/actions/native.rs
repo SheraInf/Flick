@@ -20,6 +20,9 @@ pub(super) struct Target {
 }
 
 impl Target {
+    pub(super) fn handle(self) -> isize {
+        self.hwnd
+    }
     pub(super) fn new(handle: isize) -> Option<Self> {
         let hwnd = handle as HWND;
         let mut pid = 0;

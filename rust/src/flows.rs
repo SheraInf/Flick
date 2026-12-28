@@ -168,6 +168,7 @@ impl Flows {
                 }
             }
             s.directions.retain(|_, v| *v != id);
+            s.favorites.retain(|v| *v != id);
         }
         ui.add_space(18.);
         ui.strong(t(en, "Шаблоны", "Templates"));

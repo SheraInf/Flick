@@ -633,6 +633,7 @@ impl Runtime {
                 AppendMenuW(menu, MF_STRING, id, wide.as_ptr());
             };
             item(1, local(en, "Открыть Flick", "Open Flick"));
+            item(3, local(en, "Поиск команд", "Find a command"));
             item(
                 2,
                 if self.settings.paused {
@@ -686,6 +687,7 @@ impl Runtime {
         match id {
             1 => self.emit(Event::Show),
             2 => self.emit(Event::Pause),
+            3 => self.emit(Event::Run("commands".into(), 0)),
             4 => self.emit(Event::Quit),
             _ => {}
         }

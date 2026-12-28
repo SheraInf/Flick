@@ -169,6 +169,8 @@ fn roundtrip() {
     let (db, mut s) = Db::init(&path).unwrap();
     assert_eq!(s.size, 410);
     s.size = 305;
+    s.toggle_favorite("type-translate");
+    s.toggle_favorite("pin");
     s.profiles[0].apps = "кисть.exe".into();
     db.save(&s).unwrap();
     drop(db);

@@ -68,6 +68,7 @@ struct Flick {
     check: Option<Check>,
 }
 struct Check {
+    interactive: bool,
     dir: PathBuf,
     step: usize,
     after: Instant,
@@ -180,7 +181,7 @@ impl Flick {
                             self.show(ctx)
                         }
                         "more" => self.native.preview(true),
-                        "paste" | "shelf" | "quick" => {
+                        "paste" | "shelf" | "quick" | "commands" => {
                             self.actions.run(&id, target, ctx, &mut self.s, &self.tx)
                         }
                         "type-translate" => {
@@ -208,6 +209,9 @@ impl Flick {
     }
     fn check_ui(&mut self, ctx: &egui::Context) {
         let Some(test) = &mut self.check else { return };
+        if test.interactive {
+            return;
+        }
         if let Some(image) = ctx.input(|i| {
             i.events.iter().find_map(|e| {
                 if let egui::Event::Screenshot { image, .. } = e {
@@ -399,6 +403,7 @@ impl Drop for Flick {
 fn main() {
     let args = std::env::args().collect::<Vec<_>>();
     let check = args.iter().any(|s| s == "--check-ui");
+    let interactive = check && args.iter().any(|s| s == "--interactive");
     if args.iter().any(|s| s == "--after-update") {
         os::wait_previous();
     }
@@ -419,6 +424,7 @@ fn main() {
             None,
             s,
             Some(Check {
+                interactive,
                 dir,
                 step: 0,
                 after: Instant::now(),
@@ -445,7 +451,11 @@ fn main() {
         s.onboarded && args.iter().any(|s| s == "--tray")
     };
     let mut view = ViewportBuilder::default()
-        .with_title("Flick")
+        .with_title(if interactive {
+            "Flick · UI test"
+        } else {
+            "Flick"
+        })
         .with_inner_size([1050., 720.])
         .with_min_inner_size([880., 615.])
         .with_decorations(false)

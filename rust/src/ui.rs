@@ -293,8 +293,33 @@ impl Flick {
                     ctx.send_viewport_cmd(cmd)
                 }
             }
+            let search = rect(14., 78., side - 28., 36.);
+            ui.painter()
+                .rect_filled(search, 9., ui.visuals().extreme_bg_color);
+            let clicked = action(
+                ui,
+                search,
+                "find-command",
+                "command",
+                t(en, "Поиск", "Search"),
+                false,
+            )
+            .clicked();
+            if self.ui.welcome == 0
+                && (clicked || ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::K)))
+            {
+                self.run_tool("commands");
+                ctx.request_repaint();
+            }
+            ui.painter().text(
+                pos2(search.right() - 11., search.center().y),
+                Align2::RIGHT_CENTER,
+                "Ctrl+K",
+                FontId::proportional(12.),
+                muted(ui),
+            );
             for (i, (g, ru, eng)) in NAV.iter().copied().enumerate() {
-                let y = 87. + i as f32 * 42. + if i >= 6 { 35. } else { 0. };
+                let y = 128. + i as f32 * 42. + if i >= 6 { 35. } else { 0. };
                 if action(
                     ui,
                     rect(14., y, side - 28., 37.),
@@ -308,7 +333,7 @@ impl Flick {
                     self.ui.page = i;
                 }
             }
-            ui.painter().hline(26.0..=side - 26., 354., line);
+            ui.painter().hline(26.0..=side - 26., 395., line);
             let paused = self.s.paused;
             let status = if paused {
                 t(en, "На паузе", "Paused")

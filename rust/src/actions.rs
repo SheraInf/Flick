@@ -1,3 +1,4 @@
+mod commands;
 mod native;
 mod quick;
 mod shelf;
@@ -34,6 +35,7 @@ use std::sync::mpsc::Sender;
 
 #[derive(Default)]
 pub struct Actions {
+    commands: Option<commands::Commands>,
     quick: Option<quick::Quick>,
     smart: Option<smart::Smart>,
     shelf_open: bool,
@@ -64,7 +66,7 @@ fn symbol(ui: &mut Ui, name: &str, label: &str) -> egui::Response {
 
 impl Actions {
     pub fn has_panel(&self) -> bool {
-        self.shelf_open || self.quick.is_some() || self.smart.is_some()
+        self.shelf_open || self.quick.is_some() || self.smart.is_some() || self.commands.is_some()
     }
     pub fn run(
         &mut self,
@@ -77,6 +79,10 @@ impl Actions {
         let target = native::Target::new(target);
         match id {
             "quick" => self.quick = Some(quick::Quick::new(target)),
+            "commands" => {
+                self.commands = Some(commands::Commands::new(target));
+                commands::Commands::clear_history(ctx);
+            }
             "paste" => {
                 self.smart = smart::Smart::read(target);
                 if self.smart.is_none() {
@@ -100,6 +106,16 @@ impl Actions {
 
     pub fn ui(&mut self, ctx: &egui::Context, settings: &mut Settings, tx: &Tx) {
         let en = settings.en;
+        if let Some(commands) = &mut self.commands {
+            let (close, run) = commands.show(ctx, settings);
+            if close {
+                self.commands = None;
+            }
+            if let Some((id, target)) = run {
+                let _ = tx.send(Event::Run(id, target));
+                ctx.request_repaint_of(ViewportId::ROOT);
+            }
+        }
         if self.shelf_open {
             let title = t(en, "Полка", "Shelf");
             if panel(ctx, "shelf", "archive", title, [446., 418.], en, |ui| {

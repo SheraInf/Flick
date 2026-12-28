@@ -123,6 +123,14 @@ pub const TOOLS: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Приложения, окна и звук",
         "Apps, windows and sound",
     ),
+    (
+        "commands",
+        "command",
+        "Поиск",
+        "Search",
+        "Найти инструмент или автоматизацию",
+        "Find a tool or flow",
+    ),
 ];
 pub const DEFAULTS: [&str; 8] = [
     "text",
@@ -193,6 +201,7 @@ pub struct Settings {
     pub flows: Vec<Flow>,
     pub mouse: bool,
     pub directions: HashMap<String, String>,
+    pub favorites: Vec<String>,
     pub onboarded: bool,
     pub endpoint: String,
     pub model: String,
@@ -248,6 +257,7 @@ impl Default for Settings {
             flows: vec![],
             mouse: false,
             directions: HashMap::new(),
+            favorites: vec![],
             onboarded: false,
             endpoint: "http://127.0.0.1:5000/translate".into(),
             model: String::new(),
@@ -287,6 +297,23 @@ impl Settings {
             }
         }
         self.directions.retain(|_, v| ids.contains(v));
+        let mut seen = std::collections::HashSet::new();
+        self.favorites
+            .retain(|id| Self::can_favorite(&ids, id) && seen.insert(id.clone()));
+    }
+    fn can_favorite(ids: &[String], id: &str) -> bool {
+        matches!(id, "qr-image" | "type-translate")
+            || (id != "commands" && ids.iter().any(|item| item == id))
+    }
+    pub fn favorite(&self, id: &str) -> bool {
+        self.favorites.iter().any(|item| item == id)
+    }
+    pub fn toggle_favorite(&mut self, id: &str) {
+        if self.favorite(id) {
+            self.favorites.retain(|item| item != id);
+        } else if Self::can_favorite(&self.ids(), id) {
+            self.favorites.push(id.into());
+        }
     }
     pub fn native(&self) -> Self {
         let mut s = self.clone();
@@ -306,7 +333,7 @@ impl Settings {
             .iter()
             .chain(["qr", "qr-scan"].iter())
             .chain(["shot", "palette", "settings", "home"].iter())
-            .chain(["more"].iter())
+            .chain(["more", "commands"].iter())
             .map(|x| x.to_string())
             .chain(self.flows.iter().map(|f| f.id.clone()))
             .collect()
